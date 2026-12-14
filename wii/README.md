@@ -167,13 +167,20 @@ the port's savestates. Teams and Party are not supported yet. How it works, and 
 
 ### The input delay
 
-**Auto** starts each match at 1 frame of delay wired and 2 on Wi-Fi, as Slippi Dolphin players
-use, and rollback covers the rest of the trip to the opponent.
+A Wii replays fewer frames in a frame than a PC, so **Auto** picks the delay for each opponent
+from the connection and the ping, as the match starts:
 
-The delay stays there for the whole match. `delay_adjust=1` in `config.ini` makes Auto raise it a
-frame at a time while the ping stays high, up to 3 frames over the start (wired 4, Wi-Fi 5), and
-bring it back down when the ping recovers, never below where the match started. Each change repeats
-or drops one frame of your input. The log says when it happened (`game: delay 2 -> 3 ...`).
+| Ping | Wired | Wi-Fi |
+|---|---|---|
+| up to 50 ms | 1 frame | 3 |
+| up to 100 ms | 2 | 4 |
+| over | 3 | 5 |
+
+During the match, Auto also raises the delay a frame at a time while the ping stays high, up to 3
+frames over the least (wired 4, Wi-Fi 6), and brings it back down when the ping recovers, never
+below where the match started. Each change repeats or drops one frame of your input. The log says
+when it happened (`game: delay 3 -> 4 ...`). `delay_adjust=0` in `config.ini` keeps it where the
+match started.
 
 **Delay frames** set to **Manual** in Settings puts a delay setting on the online character
 select screen instead, below the connection (LAN or WiFi): 1 to 9 frames with its - and +,

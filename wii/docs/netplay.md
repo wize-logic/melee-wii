@@ -185,20 +185,29 @@ Two files in `sd:/apps/melee` (the SD card only) are for tests: `nofused` turns 
 
 ## The input delay
 
-With Auto a game starts at 1 frame wired and 2 on Wi-Fi (`so_config_auto_delay`), as Slippi
-Dolphin players use, and rollback covers the rest of the trip to the opponent.
+A Wii replays fewer frames in a frame than a PC, so the delay is chosen for each opponent by the
+connection and the round trip to them (`so_config_auto_delay`):
 
-- Through 1.2.0 the delay went by the round trip too: 2 to 4 frames wired and 3 to 5 on Wi-Fi. On
-  the console's recordings of 15 Wi-Fi games (30 to 70 ms, delay 3 and 4) the opponent's inputs
-  then came 2 frames before they were needed in most frames, and were late in only 2.8% of them:
-  the delay covered the whole trip and rollback had almost nothing to do.
-- What a rollback costs on the Wii, from the same recordings: a frame played again fits in the
+| Round trip | Wired | Wi-Fi |
+|---|---|---|
+| up to 50 ms | 1 frame | 3 |
+| up to 100 ms | 2 | 4 |
+| over | 3 | 5 |
+
+- The round trip is the median of ENet's newest 16 readings since connecting (a ping every 500 ms
+  on the character select screen). With no reading yet, 75 ms is assumed.
+- The game takes the delay as the match starts. The log's `game: delay ...` line and the
+  Diagnostics record say what was measured and chosen.
+- Through 1.2.0 wired was 2, 3 and 4. For a while after, Auto was 1 wired and 2 on Wi-Fi whatever
+  the ping, since on the console's recordings of 15 Wi-Fi games (30 to 70 ms, delay 3 and 4) the
+  opponent's inputs came 2 frames before they were needed in most frames. But Wi-Fi's packets
+  often come 1 to 3 frames late, and at 2 a game had a rollback of 3 frames or more, the picture
+  a retrace or two late, 0.9 times a second (21 s at a 40 ms ping). At 3, two games of 2 and 4
+  minutes (63 and 47 ms) had 0.44 and 0.29 a second, and waited for the opponent's inputs 12 and
+  0.4 times in 1000 frames (18 at 2).
+- What a rollback costs on the Wii, from the 15 games' recordings: a frame played again fits in the
   frame (16.7 ms); two take 17 to 24 ms, three 17 to 30, seven 42 to 50, and each frame over
   16.7 ms shows the picture a retrace late.
-- The round trip is still measured: the median of ENet's newest 16 readings since connecting (a
-  ping every 500 ms on the character select screen). The game takes the delay as the match
-  starts; the log's `game: delay ...` line and the Diagnostics record say what was measured and
-  chosen.
 - The launcher's **Delay frames** set to **Manual** (`input_delay=manual` in `config.ini`) fixes
   it instead, at what the character select screen's delay setting says: 1 to 9, 2 until it is
   changed, kept in `delay.txt` (`so_client_step_delay`). With Auto the setting is not shown.
@@ -207,15 +216,14 @@ Dolphin players use, and rollback covers the rest of the trip to the opponent.
   the launcher's setting only: `so_wii.c`, `apply_online_boot`). A game shows the ping in the
   corner where Slippi showed the delay.
 
-**During a game** the delay stays as it started. With Auto and `delay_adjust=1` in `config.ini`
-(off by default since the delay went to 1 and 2) it follows the ping, a frame at a time
-(`so_delay_adj.c`):
+**During a game** (with Auto; `delay_adjust=0` in `config.ini` turns it off) the delay follows the
+ping, a frame at a time (`so_delay_adj.c`):
 
 - **The level** is the 90th percentile of the last 5 s of pings (a reading each played frame), not
   the median. Most waits come from the opponent's packets arriving late in bursts, and the ping
   climbs in each one. A connection that is fine most of the time and late in bursts still counts
   as late.
-- **The ladder** starts at the connection's delay (wired 1, Wi-Fi 2): up to 50 ms that,
+- **The ladder** starts at the connection's least delay (wired 1, Wi-Fi 3): up to 50 ms the least,
   up to 100 ms one more, up to 150 ms two more, over that three more.
 - **Up** a frame when the level has been 5 ms past the rung's limit for 3 s, not within 5 s of the
   start or of the last change.
@@ -327,7 +335,7 @@ every key.
 | Key | Values | Default |
 |---|---|---|
 | `input_delay` | `auto`, `manual` (an old `1`–`9` is `manual` with that number, until `delay.txt` names one) | `auto` |
-| `delay_adjust` | `0`, `1` | `0` |
+| `delay_adjust` | `0`, `1` | `1` |
 | `use_suggestions` | `0`, `1` | `1` |
 | `send_suggestions` | `auto`, `0`, `1` | `auto`: on wired, off on Wi-Fi |
 | `chat`, `rumble` | `0`, `1` | `1` (`rumble.txt`, which the launcher's Rumble setting writes, wins) |

@@ -1,7 +1,7 @@
 /* slippi_online/so_delay_adj.h
  * When the input delay changes during a game, by the ping: the decision only
- * (so_exi.c makes the change, a frame at a time, in the game's data). Off
- * unless config.ini says delay_adjust=1.
+ * (so_exi.c makes the change, a frame at a time, in the game's data). On
+ * unless config.ini says delay_adjust=0.
  *
  * The ping here is the round trip of our pads to their acks, one reading a
  * played frame. A game's waits come from the opponent's packets running more
@@ -10,8 +10,9 @@
  * last 5 s of readings, not the median: a connection that is fine half the
  * time and late in bursts the rest still counts as late.
  *
- * The delay follows the level on a ladder from the connection's delay
- * (so_config_auto_delay: wired 1, Wi-Fi 2), a frame a rung:
+ * The delay follows the level on a ladder from the least delay the
+ * connection gets (so_config_auto_delay with no ping: wired 1, Wi-Fi 3), a
+ * frame a rung:
  *
  *   level up to 50 ms: the least; up to 100: +1; up to 150: +2; over: +3
  *

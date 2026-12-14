@@ -41,8 +41,9 @@ What 3.7.0 changed, as the port does it:
   `so_entropy.c`'s pool, never from `so_random()`, which an opponent could work out.
 - **A dropped player** (Teams, Party): each client tells the others what it has of their inputs
   (0x88), waits 300 ms for the others' reports, then repeats the player's last input until their
-  fighter despawns 16 frames after it. Input suggestions (0x87, a PC's mid-frame hints from a
-  GameCube adapter) are ignored: they only feed predictions.
+  fighter despawns 16 frames after it.
+- **Input suggestions** (0x87) are a player's controller state between frames, sent when it
+  changes in a way that can start an action. They only feed predictions (below).
 - **The device's answers** grow: online inputs 559 bytes (despawn frames, predictions, the RNG
   byte), the match state 1030 (ranked info, left at 0, and bot flags). L+R+A+Start leaves a Party
   game.
@@ -121,6 +122,19 @@ other in a frame that goes back, and the audio DMA wants its next 5 ms block set
 
 - **The opponent's inputs** go to the game 7 at a time from the oldest it hasn't finalized, as
   Slippi Dolphin sends them. (The newest 7 left frames out after a lag spike: a desync.)
+- **Predictions:** past the opponent's newest input, the game is given that input again, or the
+  input of their newest suggestion for the frame (`so_suggest.c`, Slippi's rules as Melee Unlocked
+  has them, ported in Hero88go and Seimy's Melee Unlocked for Wii). The game keeps what it was
+  given and rolls back when the real input differs, so a wrong suggestion costs a rollback and
+  nothing else. An opponent whose suggestions keep being worse than their last input is ignored
+  for the rest of the game. Slippi Dolphin and Melee Unlocked send them; the end-of-game log
+  counts those received and used (`use_suggestions=0` in `config.ini` turns this off).
+- **This Wii's suggestions** (`send_suggestions`, on for a wired connection): the controllers are
+  read as each poll completes, two a frame at the rate the game asks for, and the game's own read
+  takes that same result. A change that can start an action goes to the opponents within 2 ms,
+  up to half a frame before the pad that carries it. Off on Wi-Fi: each is one datagram more, and
+  Wi-Fi's IOS driver sends few a second. The polls stay at the game's rate: Slippi's Polling
+  Drift Fix goes by them.
 - **The window:** the Wii plays ahead of the opponent by up to 7 frames, and waits a frame now and
   then when it runs ahead of the opponent's clock, as Slippi Dolphin does.
 - **Slippi's input code runs once at a time.** A savestate or a load takes no time in Dolphin; on
@@ -298,6 +312,8 @@ every key.
 |---|---|---|
 | `input_delay` | `auto`, `manual` (an old `1`–`9` is `manual` with that number, until `delay.txt` names one) | `auto` |
 | `delay_adjust` | `0`, `1` | `1` |
+| `use_suggestions` | `0`, `1` | `1` |
+| `send_suggestions` | `auto`, `0`, `1` | `auto`: on wired, off on Wi-Fi |
 | `chat`, `rumble` | `0`, `1` | `1` (`rumble.txt`, which the launcher's Rumble setting writes, wins) |
 | `wifi_rate` | `wii`, `54`, `1` | `wii` |
 | `wifi_retries` | `wii`, `1`–`15` | `wii` |

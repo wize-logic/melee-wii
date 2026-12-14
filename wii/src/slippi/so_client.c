@@ -16,6 +16,7 @@
 #include "so_platform.h"
 #include "so_selftest.h"
 #include "so_socket.h"
+#include "so_suggest.h"
 #include "so_util.h"
 #include "string.h"
 #include "enet/enet.h"
@@ -35,6 +36,9 @@ extern char __slippi_online_stack_addr, __slippi_online_stack_size;
  * datagram (two frames), and how often the held packet is looked at. */
 #define PAD_HOLD_MAX_US 33000
 #define PAD_HOLD_CHECK_US 2000
+/* While this Wii sends its mid-frame inputs: how long one may wait to go
+ * (the interrupt that keeps it can't wake this thread: so_event_signal locks) */
+#define SUGGEST_CHECK_US 2000
 /* Wi-Fi joins the access point and gets its address seconds after IOS
  * starts; a search waits this long for one, then retries the server's name. */
 #define LINK_WAIT_MS 10000
@@ -413,6 +417,8 @@ static u32 NetworkThread(void *unused)
 			wait = so_np_wait_hint_us(SERVICE_US);
 		if (c.pads_held && wait > PAD_HOLD_CHECK_US)
 			wait = PAD_HOLD_CHECK_US;	/* also woken when the socket's queue empties */
+		if (so_suggest_sending() && wait > SUGGEST_CHECK_US)
+			wait = SUGGEST_CHECK_US;	/* a mid-frame input kept at a poll (so_suggest.h) */
 		SO_TRACE(SO_THREAD_NET);
 		if (wait)
 			so_event_wait(&c.wake, wait);

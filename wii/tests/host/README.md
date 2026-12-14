@@ -13,6 +13,7 @@ against the real services. `make` builds them in `build/`.
 | `https_probe [url [file]]` | an HTTPS GET with redirects (GitHub's API, a release download) |
 | `pads_test` | 9-byte pads and the player drop helpers (`so_pads.c`) |
 | `delay_adj_test` | when the input delay changes during a game (`so_delay_adj.c`); with `--replay DELAY LEAST`, a recorded game's polls on stdin (`gamelog.py --csv`): the changes it would have made, and an estimate of the waits for inputs after them |
+| `suggest_test` | Slippi 3.7.0's input suggestions (`so_suggest.c`): which controller changes are sent, which received ones feed the predictions, when an opponent's are ignored |
 | `update_probe` | the launcher's update check and install, against the real releases, into a scratch folder |
 
 `SO_CLOCK=<UNIX seconds>` makes them run as a Wii whose clock says that

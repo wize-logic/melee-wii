@@ -294,9 +294,67 @@ static u32 classic_ports(PADStatus* status)
     return present;
 }
 
+/* ---- Slippi's input suggestions --------------------------------------------
+ * While an online game sends this Wii's mid-frame inputs (slippi/so_suggest.h,
+ * send_suggestions in config.ini): the controllers are read as each poll
+ * completes (two polls a frame, at the rate the game asks for, which Slippi's
+ * Polling Drift Fix goes by), the local player's state goes to so_suggest.c,
+ * and the game's own read takes that same result: the controllers are not
+ * read twice for one poll (a second read finds no new data). Once on, it
+ * stays on for the run. */
+int so_suggest_sending(void) __attribute__((weak));
+void so_suggest_poll_pad(const unsigned char* pad) __attribute__((weak));
+#define POLL_HANDLERS 4
+static void poll_handlers(uint32_t irq, void* ctx);
+static int s_poll_handler_count; /* the game's or a mod's (SIRegisterPollingHandler) */
+static volatile int s_early_on;
+static PADStatus s_early[4];
+static u32 s_early_r;
+static volatile int s_early_new;
+
+static void early_poll(void)
+{
+    s_early_r = PAD_Read(s_early);
+    s_early_new = 1;
+    for (int chan = 0; chan < 4; chan++) {
+        if (s_early[chan].err == PAD_ERR_NONE) { /* the first connected controller: the local player's */
+            so_suggest_poll_pad((const unsigned char*) &s_early[chan]);
+            break;
+        }
+    }
+}
+
+static u32 read_pads(PADStatus* status)
+{
+    BOOL enabled;
+    u32 r;
+    if (!s_early_on) {
+        if (so_suggest_sending == NULL || so_suggest_poll_pad == NULL || !so_suggest_sending()) {
+            return PAD_Read(status);
+        }
+        enabled = OSDisableInterrupts();
+        s_early_on = 1;
+        if (s_poll_handler_count == 0) {
+            SI_RegisterPollingHandler(poll_handlers);
+        }
+        OSRestoreInterrupts(enabled);
+        OSReport("pad: the controllers are read at each poll (Slippi's input suggestions)\n");
+    }
+    enabled = OSDisableInterrupts();
+    if (s_early_new) {
+        memcpy(status, s_early, sizeof(s_early));
+        s_early_new = 0;
+        r = s_early_r;
+    } else {
+        r = PAD_Read(status); /* (no poll since the last read) */
+    }
+    OSRestoreInterrupts(enabled);
+    return r;
+}
+
 u32 PADRead(PADStatus* status)
 {
-    u32 r = PAD_Read(status);
+    u32 r = read_pads(status);
     r |= classic_ports(status);
     if (s_steps != 0) {
         play_script(status);
@@ -368,7 +426,6 @@ void PADSetSpec(u32 spec)
  * SDK's PADSetSamplingCallback (20XX's lag reduction counts the frame's polls
  * with one). libogc keeps its own the same way: one handler of the port's
  * there calls the game's, at most four as the SDK keeps. */
-#define POLL_HANDLERS 4
 static __OSInterruptHandler s_poll_handlers[POLL_HANDLERS];
 static OSContext s_poll_context;
 
@@ -376,6 +433,9 @@ static void poll_handlers(uint32_t irq, void* ctx)
 {
     (void) irq;
     (void) ctx;
+    if (s_early_on) {
+        early_poll(); /* first: a handler below may wake the game to read */
+    }
     for (int i = 0; i < POLL_HANDLERS; i++) {
         if (s_poll_handlers[i] != NULL) {
             s_poll_handlers[i](__OS_INTERRUPT_PI_SI, &s_poll_context);
@@ -398,7 +458,8 @@ BOOL SIRegisterPollingHandler(__OSInterruptHandler handler)
         if (s_poll_handlers[i] == NULL) {
             s_poll_handlers[i] = handler;
             done = TRUE;
-            if (count == 0) {
+            s_poll_handler_count = count + 1;
+            if (count == 0 && !s_early_on) {
                 SI_RegisterPollingHandler(poll_handlers);
             }
         }
@@ -419,7 +480,8 @@ BOOL SIUnregisterPollingHandler(__OSInterruptHandler handler)
         }
         left += s_poll_handlers[i] != NULL;
     }
-    if (done && left == 0) {
+    s_poll_handler_count = left;
+    if (done && left == 0 && !s_early_on) {
         SI_UnregisterPollingHandler(poll_handlers);
     }
     OSRestoreInterrupts(enabled);

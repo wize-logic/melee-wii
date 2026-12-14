@@ -33,6 +33,8 @@ void so_config_defaults(SoConfig *config)
 	config->wifi_rateset = SO_AUTO_U16;
 	config->wifi_retry = SO_AUTO;
 	config->delay_adjust = 1;
+	config->use_suggestions = 1;
+	config->send_suggestions = SO_AUTO;
 }
 
 void so_config_apply_link(SoConfig *config, int detected)
@@ -47,6 +49,8 @@ void so_config_apply_link(SoConfig *config, int detected)
 		config->net_io = config->wifi ? SO_NET_IO_POLL : SO_NET_IO_THREADS;
 	if (config->pad_pacing == SO_AUTO)
 		config->pad_pacing = config->wifi;
+	if (config->send_suggestions == SO_AUTO)
+		config->send_suggestions = !config->wifi;
 	if (config->ack_delay_us == SO_AUTO_U16)
 		config->ack_delay_us = config->wifi ? SO_WIFI_ACK_DELAY_US : 0;
 }
@@ -120,6 +124,10 @@ static int apply(SoConfig *c, const char *key, const char *value)
 		return parse_choice(value, connection_names, 3, &c->connection);
 	if (!strcmp(key, "net_io"))
 		return parse_choice(value, net_io_names, 3, &c->net_io);
+	if (!strcmp(key, "send_suggestions") && !strcmp(value, "auto")) {
+		c->send_suggestions = SO_AUTO;
+		return 0;
+	}
 	if (!strcmp(key, "pad_pacing") && !strcmp(value, "auto")) {
 		c->pad_pacing = SO_AUTO;
 		return 0;
@@ -163,6 +171,8 @@ static int apply(SoConfig *c, const char *key, const char *value)
 	RANGED("poll_ms", poll_ms, 1, 20)
 	RANGED("input_delay", delay_override, 1, 9)
 	RANGED("delay_adjust", delay_adjust, 0, 1)
+	RANGED("use_suggestions", use_suggestions, 0, 1)
+	RANGED("send_suggestions", send_suggestions, 0, 1)
 	RANGED("wifi_retries", wifi_retry, 1, 15)
 	RANGED("selftest", selftest, 0, 1)
 	RANGED("selftest_frames", selftest_frames, 1, 36000)

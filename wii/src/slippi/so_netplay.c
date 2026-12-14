@@ -4,6 +4,7 @@
  */
 #include "so_netplay.h"
 #include "so_gamelog.h"
+#include "so_suggest.h"
 #include "so_alloc.h"
 #include "so_platform.h"
 #include "so_socket.h"
@@ -24,7 +25,7 @@ enum {
 	MSG_CHAT = 0x84,
 	MSG_GAME_PREP_STEP = 0x85,
 	MSG_SYNCED_STATE = 0x86,
-	MSG_PAD_SUGGESTION = 0x87,	/* 3.7.0: mid-frame input hints (ignored) */
+	MSG_PAD_SUGGESTION = 0x87,	/* 3.7.0: mid-frame inputs (so_suggest.h) */
 	MSG_PLAYER_DROP = 0x88,	/* 3.7.0: what we have of a player we lost */
 };
 
@@ -58,6 +59,7 @@ typedef struct {
 	/* With ack_delay_us: the newest ack, held back until our next send
 	 * (ENet sends whatever it has queued on every service call). */
 	u8 ack_pending;
+	s32 last_pad_frame;	/* the newest pad frame sent (a suggestion is for the next) */
 	/* Pad pacing (so_client.c): a due ack also waits until IOS has sent the
 	 * previous datagram, then leaves with our next pad if one is ready. Sent
 	 * on its own into a busy queue, each ack cost a whole send slot and
@@ -249,7 +251,7 @@ static void ack_pad(ENetPeer *peer, s32 frame, u64 now_us)
  * and acks go unsequenced on channel 1; everything else reliable on 0. */
 static void send_all(const u8 *data, u32 len)
 {
-	int unreliable = data[0] == MSG_PAD || data[0] == MSG_PAD_ACK, i;
+	int unreliable = data[0] == MSG_PAD || data[0] == MSG_PAD_ACK || data[0] == MSG_PAD_SUGGESTION, i;
 	for (i = 0; i < np->remote_count; i++) {
 		Connection *c;
 		if (!np->server[i])
@@ -314,6 +316,8 @@ static void on_pad(Reader *r, ENetPeer *peer, u64 now_us)
 	u8 player = rd_u8(r), remote;
 	u32 checksum;
 	int i, live = 0, current_live = 0, conn_idx = 0, added;
+	s32 before, f;
+	u8 pad[SO_PAD_SIZE];
 	s64 offset;
 	checksum_frame = (s32)rd_u32(r);
 	checksum = rd_u32(r);
@@ -366,7 +370,14 @@ static void on_pad(Reader *r, ENetPeer *peer, u64 now_us)
 		offset = so_time_sync_sample(now_us, np->ping_us[remote], frame, 0, now_us);
 	so_time_sync_add(&np->time_sync[remote], (s32)offset);
 
+	before = np->remote_pads[remote].head_frame;
 	added = so_remote_pads_add(&np->remote_pads[remote], frame, r->p, r->left);
+	/* each new real input against the suggestion that predicted it */
+	if (before < np->remote_pads[remote].head_frame - SO_REMOTE_PAD_RING)
+		before = np->remote_pads[remote].head_frame - SO_REMOTE_PAD_RING;
+	for (f = before + 1; added > 0 && f <= np->remote_pads[remote].head_frame; f++)
+		if (so_remote_pads_get(&np->remote_pads[remote], f, pad) >= 0)
+			so_suggest_on_input(remote, f, pad);
 	if (added < 0) {
 		np->stats.pad_packets_bad++;
 		so_log("np: bad pad packet (frame %d, %u bytes of pads)", (int)frame, (unsigned)r->left);
@@ -579,6 +590,25 @@ static void on_player_drop(Reader *r)
 		so_log("np: player drop packet has too many frames");
 }
 
+/* 3.7.0's mid-frame input: port, the pad frame it first applies to, its
+ * sequence number, the 8 input bytes. Taken only from the connection of the
+ * player it names. */
+static void on_suggestion(Reader *r, ENetPeer *peer)
+{
+	Connection *c = find_connection(peer);
+	u8 port = rd_u8(r), remote;
+	s32 target = (s32)rd_u32(r);
+	u32 seq = rd_u32(r);
+	remote = remote_from_player(port);
+	if (!r->ok || r->left != SO_SUGGEST_PAD || !c || c->disconnected || c->player_idx != port ||
+	    port == np->local_idx || port >= SO_MAX_PLAYERS || remote >= np->remote_count) {
+		np->stats.suggestions_ignored++;
+		return;
+	}
+	np->stats.suggestions_received++;
+	so_suggest_on_suggestion(remote, target, seq, r->p);
+}
+
 static void on_data(const u8 *data, u32 len, ENetPeer *peer, u64 now_us)
 {
 	Reader r;
@@ -608,9 +638,7 @@ static void on_data(const u8 *data, u32 len, ENetPeer *peer, u64 now_us)
 		on_synced_state(&r);
 		break;
 	case MSG_PAD_SUGGESTION:
-		/* (hints from a PC's GameCube adapter between frames: only
-		 * predictions, which roll back when wrong; not used here) */
-		np->stats.suggestions_ignored++;
+		on_suggestion(&r, peer);
 		break;
 	case MSG_PLAYER_DROP:
 		on_player_drop(&r);
@@ -892,12 +920,31 @@ int so_np_start(const SoMatchResult *match, u16 port, const SoConfig *config)
 	return 0;
 }
 
+/* This Wii's newest mid-frame change (so_suggest.h), as 3.7.0's suggestion
+ * for the pad frame after the newest sent */
+static int can_send_pads(void);
+
+static void send_suggestion(void)
+{
+	u8 msg[10 + SO_SUGGEST_PAD];
+	u32 seq;
+	if (!so_suggest_take(msg + 10, &seq) || !np->game_started || !can_send_pads())
+		return;
+	msg[0] = MSG_PAD_SUGGESTION;
+	msg[1] = np->local_idx;
+	so_put_u32(msg + 2, (u32)(np->last_pad_frame + 1));
+	so_put_u32(msg + 6, seq);
+	send_all(msg, sizeof(msg));
+	np->stats.suggestions_sent++;
+}
+
 void so_np_poll(void)
 {
 	ENetEvent event;
 	int i, all;
 	if (!np || !np->host)
 		return;
+	send_suggestion();
 	while (enet_host_service(np->host, &event, 0) > 0) {
 		switch (event.type) {
 		case ENET_EVENT_TYPE_CONNECT:
@@ -1018,6 +1065,7 @@ void so_np_start_game(void)
 	u64 now = so_time_us();
 	int i;
 	np->game_started = 0;
+	np->last_pad_frame = 0;
 	so_local_pads_reset(&np->local_pads);
 	for (i = 0; i < np->remote_count; i++) {
 		np->last_frame[i] = 0;
@@ -1073,6 +1121,7 @@ void so_np_send_pads(void)
 	if (len <= 0)
 		return;
 	frame = so_local_pads_newest(&np->local_pads)->frame;
+	np->last_pad_frame = frame;
 
 	if (np->drop_pct && so_random() % 100 < np->drop_pct)
 		np->stats.test_dropped++;	/* tests: lose this packet on purpose */

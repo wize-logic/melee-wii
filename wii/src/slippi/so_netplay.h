@@ -80,7 +80,9 @@ typedef struct {
 	u32 pad_packets_sent, pad_packets_received, pad_packets_stale, pad_packets_bad;
 	u32 acks_sent, acks_received;
 	u32 resends;	/* pad packets sent without a new pad */
-	u32 suggestions_ignored;	/* 3.7.0 input suggestions (0x87) */
+	u32 suggestions_received;	/* 3.7.0 input suggestions (0x87), so_suggest.h */
+	u32 suggestions_ignored;	/* not from the player they name, or malformed */
+	u32 suggestions_sent;
 	u32 test_dropped;
 } SoNpStats;
 

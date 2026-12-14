@@ -60,6 +60,14 @@ typedef struct {
 	 * game, a frame at a time (so_delay_adj.h says when; so_exi.c: each
 	 * change repeats or drops one input) */
 	u8 delay_adjust;
+	/* Slippi 3.7.0's input suggestions (so_suggest.h), config.ini only.
+	 * use_suggestions (on unless use_suggestions=0): an opponent's mid-frame
+	 * inputs feed the predictions of their input. send_suggestions (auto,
+	 * 0, 1; SO_AUTO until so_config_apply_link): this Wii sends its own;
+	 * auto sends them on the wired profile only (each is a datagram more,
+	 * and Wi-Fi's IOS driver sends few per second). */
+	u8 use_suggestions;
+	u8 send_suggestions;
 	u32 lan_ip;	/* forced ipAddressLan; 0: this console's address */
 	u32 log_host;	/* send log lines to this PC over UDP; 0: off */
 	u16 log_port;

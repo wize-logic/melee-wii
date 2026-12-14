@@ -157,6 +157,9 @@ the port's savestates. Teams and Party are not supported yet. How it works, and 
   wired through a Wi-Fi extender or travel router with the adapter plugged into it.
 - **The character select screen** shows the connection (LAN or WiFi); a game shows the ping in its
   corner.
+- **Input suggestions:** Slippi 3.7.0 can send a player's controller between frames; the game
+  uses an opponent's to predict their input instead of repeating the last one, so fewer frames
+  roll back. On a wired connection the Wii sends its own as well.
 - **Replays** go to `/apps/melee/slippi/replays`, written as the game runs.
 - **Console mirroring:** in Slippi Launcher, add the Wii under *Console Mirroring* (TCP 51441; the
   Wii announces itself on the local network).
@@ -342,7 +345,8 @@ The version is `MELEE_WII_VERSION` in `wii/src/launcher.h`.
   [Slippi Nintendont](https://github.com/project-slippi/Nintendont): the console connection's
   protocol.
 - [Melee Unlocked for Wii](https://github.com/Hero88go/melee-wii) by Hero88go and Seimy (GPL-2.0
-  or later): the page table taken as Slippi Online starts.
+  or later): the input suggestions (`so_suggest.c`, from Melee Unlocked's), and the page table
+  taken as Slippi Online starts.
 - [ENet](http://enet.bespin.org/) by Lee Salzman (MIT, `wii/src/slippi/enet`).
 - [20XX Hack Pack](https://github.com/DRGN-DRC/20XX-HACK-PACK). Nothing of it is in this
   repository.

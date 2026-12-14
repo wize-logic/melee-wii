@@ -6,6 +6,7 @@
 #define SO_FILE_ID "exi"
 #include "so_exi.h"
 #include "so_gamelog.h"
+#include "so_suggest.h"
 #include "so_rollback.h"
 #include "so_alloc.h"
 #include "so_client.h"
@@ -564,6 +565,9 @@ static void remote_sum(int remote, s32 *frame, u32 *sum)
  * than 7 frames at once, after a lag spike), the newest 7 left out frames the
  * game still needed: it kept its predictions for them, and the consoles
  * desynced (after the longest rollbacks). The rest come in the next answers. */
+_Static_assert(SO_SUGGEST_FRAMES == ROLLBACK_MAX_FRAMES && SO_SUGGEST_REPORT == PAD_FULL_SIZE,
+	"so_suggest_fill fills the game's predictions");
+
 static void fill_remote_inputs(u8 *r, s32 frame, s32 finalized, int remotes)
 {
 	s32 nums[3], smallest, latest = -1;
@@ -617,10 +621,10 @@ static void fill_remote_inputs(u8 *r, s32 frame, s32 finalized, int remotes)
 		for (k = 0; k < ROLLBACK_MAX_FRAMES; k++)
 			so_np_remote_pad(i, nums[i] - k, pads + k * PAD_FULL_SIZE);
 		so_put_u32(r + RXB_DESPAWN_FRAMES + i * 4, (u32)so_np_despawn_frame(i));
-		/* the frames past the newest: the newest again (no input
-		 * suggestions here) */
-		for (k = 0; k < ROLLBACK_MAX_FRAMES; k++)
-			memcpy(predicted + k * PAD_FULL_SIZE, pads, PAD_FULL_SIZE);
+		/* the frames past the newest: the newest again, or the input of
+		 * the opponent's mid-frame suggestion that applies (so_suggest.h) */
+		so_suggest_fill(i, nums[i], !so_np_player_active(so_np_remote_player_idx(i)), pads,
+			(u8 (*)[SO_SUGGEST_REPORT])predicted);
 	}
 	/* random bits for our next pad: opponents see them, so not so_random's */
 	r[RXB_NEXT_PAD_RNG_BITS] = so_entropy_byte();
@@ -651,6 +655,9 @@ static void log_game(void)
 	if (x.game.frames >= 300 && melee_wii_fused_report != NULL)
 		melee_wii_fused_report();
 	if (x.game.frames < 300) {	/* the results screen's polls, not a game */
+		so_client_lock();
+		so_suggest_end();
+		so_client_unlock();
 		so_gamelog_cancel();
 		memset(&x.game, 0, sizeof(x.game));
 		return;
@@ -686,6 +693,10 @@ static void log_game(void)
 			(unsigned)(np.pad_packets_bad - s_game_np.pad_packets_bad),
 			(unsigned)(np.resends - s_game_np.resends), (unsigned)(np.acks_sent - s_game_np.acks_sent),
 			(unsigned)(np.acks_received - s_game_np.acks_received));
+		so_gamelog_note("suggestions received=%u ignored=%u sent=%u",
+			(unsigned)(np.suggestions_received - s_game_np.suggestions_received),
+			(unsigned)(np.suggestions_ignored - s_game_np.suggestions_ignored),
+			(unsigned)(np.suggestions_sent - s_game_np.suggestions_sent));
 		so_gamelog_note("slow_polls=%u max_gap_us=%u max_answer_us=%u slow_answers=%u max_lock_us=%u pad_reads_waited=%u",
 			(unsigned)x.game.slow_polls, (unsigned)x.game.max_gap_us, (unsigned)x.game.max_answer_us,
 			(unsigned)x.game.slow_answers, (unsigned)x.game.max_lock_us, (unsigned)s_lag_skips);
@@ -716,6 +727,8 @@ static void log_game(void)
 				(unsigned)x.game.wait_ms[i]);
 		so_log("%s", line);
 	}
+	so_suggest_log();
+	so_suggest_end();
 	so_client_unlock();
 	so_gamelog_end();
 	memset(&x.game, 0, sizeof(x.game));
@@ -801,6 +814,11 @@ static void on_online_inputs(const u8 *p)
 		MARK(51);
 		so_client_lock();
 		so_np_start_game();
+		{
+			const SoConfig *cfg = so_client_config();
+			so_suggest_start(cfg != NULL && cfg->use_suggestions, cfg != NULL && cfg->send_suggestions == 1,
+				so_np_remote_count());
+		}
 		so_client_unlock();
 		MARK(52);
 		so_rollback_start_game();

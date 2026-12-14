@@ -66,7 +66,7 @@ enum {
 };
 
 /* ONLINE_INPUTS results (the ASM's RESP_*). */
-enum { RESP_NORMAL = 1, RESP_SKIP = 2, RESP_DISCONNECTED = 3 };
+enum { RESP_NORMAL = 1, RESP_SKIP = 2, RESP_DISCONNECTED = 3, RESP_ADVANCE = 4 };
 
 /* SlippiMatchmaking::ProcessState, as the game reads it. */
 enum { MM_IDLE = 0, MM_INITIALIZING = 1, MM_MATCHMAKING = 2, MM_OPPONENT_CONNECTING = 3, MM_CONNECTION_SUCCESS = 4,
@@ -230,6 +230,12 @@ static struct {
 		u32 slow_polls, max_gap_us;
 		u32 max_answer_us, slow_answers, max_lock_us;
 		s32 heartbeat_frame;	/* the last frame so_rollback_heartbeat logged */
+		/* Advancing (advance_wanted): how far behind the clock the game
+		 * is, the time sync's frames to advance, the last frame advanced,
+		 * and whether this poll is an advance's second */
+		s32 behind_us, to_advance, advanced_frame;
+		int advancing, extra_poll;
+		u32 sync_advances, made_up;
 	} game;
 	int initialised;
 
@@ -697,6 +703,8 @@ static void log_game(void)
 			(unsigned)(np.suggestions_received - s_game_np.suggestions_received),
 			(unsigned)(np.suggestions_ignored - s_game_np.suggestions_ignored),
 			(unsigned)(np.suggestions_sent - s_game_np.suggestions_sent));
+		so_gamelog_note("advanced=%u made_up=%u sync_advances=%u", (unsigned)(x.game.made_up + x.game.sync_advances),
+			(unsigned)x.game.made_up, (unsigned)x.game.sync_advances);
 		so_gamelog_note("slow_polls=%u max_gap_us=%u max_answer_us=%u slow_answers=%u max_lock_us=%u pad_reads_waited=%u",
 			(unsigned)x.game.slow_polls, (unsigned)x.game.max_gap_us, (unsigned)x.game.max_answer_us,
 			(unsigned)x.game.slow_answers, (unsigned)x.game.max_lock_us, (unsigned)s_lag_skips);
@@ -716,6 +724,9 @@ static void log_game(void)
 		so_log("game: Slippi's input code entered again %u times (inner calls skipped)", (unsigned)s_reentries);
 	if (s_lag_skips)
 		so_log("game: %u pad reads waited for the game to take the last one", (unsigned)s_lag_skips);
+	so_log("game: advanced %u frames (%u refreshes missed made up, %u by the time sync)",
+		(unsigned)(x.game.made_up + x.game.sync_advances), (unsigned)x.game.made_up,
+		(unsigned)x.game.sync_advances);
 	if (s_sums.late)
 		so_log("game: %u of the opponent's checksums came under the next frame's number (the last at frame %d)",
 			(unsigned)s_sums.late, (int)s_sums.late_frame);
@@ -781,6 +792,98 @@ static u64 s_last_b0_us;	/* when the last 0xB0 was answered */
 static s32 s_again_frame;	/* the last frame a reentry after the read was skipped on */
 static u32 s_reentries;
 
+/* Advancing: an answer of RESP_ADVANCE plays this frame and, in the same
+ * refresh, the next (Slippi's ForceInputRefetchOnAdvance, hooked at
+ * 0x80019614, renews the inputs again at once and asks for frame + 1).
+ * Without it nothing brings a game that falls behind its opponent back:
+ *
+ * - A frame that takes over a refresh leaves the game a refresh behind for
+ *   good. Melee runs a frame a refresh, and Slippi holds the retrace's
+ *   input renew while a rollback runs (PreventPadAlarmDuringRollback), so
+ *   the refreshes a long rollback takes are lost, not made up after. Here a
+ *   rollback of 3 frames or more takes 2 to 3 refreshes; Slippi Dolphin's
+ *   frame limiter paces by the clock and makes such a frame up at once.
+ * - The opponent's Slippi Dolphin does not slow down for a Wii behind it
+ *   (only by up to 0.5% when over 8 ms ahead), and so_rollback_ready only
+ *   waits when this side is ahead.
+ *
+ * So the game ran 2 to 5 frames behind its opponent (a game on Wi-Fi at
+ * 40 ms: the time offset -24 to -82 ms from 20 s on), whose rollbacks then
+ * reached Slippi's 7-frame limit and stopped it, 100 to 440 ms at a time;
+ * and with its inputs stopped, this side stopped at the limit too: a freeze
+ * on both screens.
+ *
+ * As SlippWii's kernel (2gifts/SlippWii, so_exi.c), in rollback games past
+ * frame 120:
+ *
+ * - Refreshes missed are made up: each poll owes a refresh's time (an
+ *   advance's second poll, in the same refresh, none), and the time over
+ *   that, the game behind the clock, is advanced away a frame at a time, one
+ *   in 3 frames at most, from 3/4 of a frame behind. A poll held for the
+ *   pad read (s_lag_skips) is a refresh lost too. Kept within -1/2 and 4
+ *   frames: after a longer stop the opponent has waited at its limit anyway.
+ * - Dolphin's own rule (shouldAdvanceOnlineFrame): every 30 frames, behind
+ *   the opponent by over a frame and 10 ms, up to 3 frames, one in 5.
+ *
+ * Never with a pad read the game has not taken yet: an advance adds a
+ * second, and HSD's queue is not to hold more. */
+#define BEHIND_ENOUGH_US (SO_FRAME_US * 3 / 4)
+#define BEHIND_MOST_US (SO_FRAME_US * 4)
+#define BEHIND_LEAST_US (-SO_FRAME_US / 2)
+#define CATCH_UP_EVERY 3
+#define ADVANCE_FROM_FRAME 120
+#define TIME_SYNC_INTERVAL 30
+
+static void advance_note(s32 frame, u32 gap)
+{
+	int extra = x.game.extra_poll;
+	x.game.extra_poll = 0;
+	if (!so_rollback_active() || frame <= ADVANCE_FROM_FRAME)
+		return;
+	x.game.behind_us += (s32)gap - (extra ? 0 : SO_FRAME_US);
+	if (x.game.behind_us > BEHIND_MOST_US)
+		x.game.behind_us = BEHIND_MOST_US;
+	if (x.game.behind_us < BEHIND_LEAST_US)
+		x.game.behind_us = BEHIND_LEAST_US;
+}
+
+/* 1 to answer RESP_ADVANCE to a frame the game plays (the client lock held) */
+static int advance_wanted(s32 frame, int pads_waiting)
+{
+	if (!so_rollback_active() || frame <= ADVANCE_FROM_FRAME)
+		return 0;
+	/* Dolphin's shouldAdvanceOnlineFrame */
+	if (frame % TIME_SYNC_INTERVAL == 0 && !x.game.advancing) {
+		s32 offset = so_np_time_offset_us();
+		if (offset < -(SO_FRAME_US + 10000)) {
+			x.game.advancing = 1;
+			x.game.to_advance = (-offset - 10000) / SO_FRAME_US + 1;
+			if (x.game.to_advance > 3)
+				x.game.to_advance = 3;
+		}
+	}
+	if (pads_waiting)
+		return 0;
+	if (x.game.to_advance > 0) {
+		if (frame % 5 == 0) {
+			x.game.to_advance--;
+			x.game.sync_advances++;
+			/* (the same lost time, seen by both) */
+			x.game.behind_us -= x.game.behind_us > SO_FRAME_US ? SO_FRAME_US :
+				x.game.behind_us > 0 ? x.game.behind_us : 0;
+			return 1;
+		}
+	} else {
+		x.game.advancing = 0;
+	}
+	if (x.game.behind_us >= BEHIND_ENOUGH_US && frame - x.game.advanced_frame >= CATCH_UP_EVERY) {
+		x.game.behind_us -= SO_FRAME_US;
+		x.game.made_up++;
+		return 1;
+	}
+	return 0;
+}
+
 static void on_online_inputs(const u8 *p)
 {
 	s32 frame = (s32)so_get_u32(p + 1), finalized = (s32)so_get_u32(p + 5);
@@ -792,9 +895,11 @@ static void on_online_inputs(const u8 *p)
 	u32 log_ping = 0;
 
 	u64 t_in = so_time_us(), t_lock;
+	int extra_poll = x.game.extra_poll && frame == x.game.advanced_frame + 1, pads_waiting = 0;
 	x.stats.b0_polls++;
 	if (x.game.last_poll_us && frame > 1) {
 		u32 gap = (u32)(t_in - x.game.last_poll_us);
+		advance_note(frame, gap);
 		if (gap > 20000)
 			x.game.slow_polls++;
 		if (gap > x.game.max_gap_us)
@@ -924,11 +1029,16 @@ static void on_online_inputs(const u8 *p)
 	 * as the timer would on a Dolphin running slow. At most 3 in a row. */
 	if (ready && frame > 1 && so_rollback_active()) {
 		u8 waiting = *(volatile u8 *)(RAW_PADS_ADDR + 3);
-		if (waiting >= 1 && s_lag_run < 3) {
+		pads_waiting = waiting >= 1;
+		if (extra_poll) {
+			/* (an advance's second: the first one's read is waiting, as it should) */
+		} else if (waiting >= 1 && s_lag_run < 3) {
 			ready = 0;
 			why = SO_GAMELOG_WAIT_PAD;
 			s_lag_run++;
 			s_lag_skips++;
+			if (frame > ADVANCE_FROM_FRAME)
+				x.game.behind_us += SO_FRAME_US;	/* a refresh lost (advance_note) */
 		} else {
 			s_lag_run = 0;
 		}
@@ -1006,6 +1116,11 @@ static void on_online_inputs(const u8 *p)
 		s_adj.last_play = frame;
 		x.pend.valid = 1;
 		r[0] = RESP_NORMAL;
+		if (!extra_poll && step == 0 && advance_wanted(frame, pads_waiting)) {
+			r[0] = RESP_ADVANCE;
+			x.game.advanced_frame = frame;
+			x.game.extra_poll = 1;
+		}
 		if (frame % 600 == 0 && frame != x.game.heartbeat_frame) {
 			x.game.heartbeat_frame = frame;
 			so_rollback_heartbeat(frame);
@@ -1035,7 +1150,7 @@ static void on_online_inputs(const u8 *p)
 	so_client_unlock();
 	memcpy(s_last_b0, r, RXB_SIZE);
 	s_last_b0_frame = frame;
-	s_last_b0_normal = r[0] == RESP_NORMAL;
+	s_last_b0_normal = r[0] == RESP_NORMAL || r[0] == RESP_ADVANCE;
 	s_last_b0_us = so_time_us();
 	{
 		u32 took = (u32)(so_time_us() - t_in);
@@ -1043,7 +1158,8 @@ static void on_online_inputs(const u8 *p)
 			x.game.max_answer_us = took;
 		if (took > 1000)
 			x.game.slow_answers++;
-		so_gamelog_poll(t_in, frame, r[0] == RESP_NORMAL ? SO_GAMELOG_PLAY : r[0] == RESP_SKIP ? why : SO_GAMELOG_OTHER,
+		so_gamelog_poll(t_in, frame,
+			r[0] == RESP_NORMAL || r[0] == RESP_ADVANCE ? SO_GAMELOG_PLAY : r[0] == RESP_SKIP ? why : SO_GAMELOG_OTHER,
 			log_head, log_offset, log_ping, took);
 	}
 }

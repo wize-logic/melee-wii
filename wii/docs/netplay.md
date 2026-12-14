@@ -137,6 +137,18 @@ other in a frame that goes back, and the audio DMA wants its next 5 ms block set
   Drift Fix goes by them.
 - **The window:** the Wii plays ahead of the opponent by up to 7 frames, and waits a frame now and
   then when it runs ahead of the opponent's clock, as Slippi Dolphin does.
+- **Falling behind, and catching up.** Melee runs a frame a refresh, and Slippi holds the
+  retrace's input renew while a rollback runs, so a rollback that takes 2 or 3 refreshes (here,
+  one of 3 frames or more) leaves the game that many refreshes behind for good. Slippi Dolphin
+  paces by the clock and makes such a frame up at once; the Wii did not, and the opponent's
+  Dolphin does not slow down for it. In one game on Wi-Fi at 40 ms the Wii lost 46 refreshes and
+  ran 2 to 5 frames behind its opponent from 20 s on. The opponent's rollbacks then reached the 7
+  frames and stopped it, 100 to 440 ms at a time, and with its inputs stopped the Wii stopped
+  too: a freeze on both screens. Now, past frame 120, the game is told to advance (Slippi's
+  `RESP_ADVANCE`: two frames in one refresh) as SlippWii's kernel does: for each refresh it has
+  lost by the clock, one in 3 frames at most, and by Dolphin's own rule, up to 3 frames when over
+  a frame and 10 ms behind the opponent. Never with a pad read waiting. The log's `game: advanced
+  ...` line counts them.
 - **Slippi's input code runs once at a time.** A savestate or a load takes no time in Dolphin; on
   the console it takes milliseconds with interrupts off, and Slippi's codes had never run that
   way. Two things followed, each a desync, and `so_exi.c` guards against both (the log counts
@@ -145,7 +157,9 @@ other in a frame that goes back, and the audio DMA wants its next 5 ms block set
     held back just as the retrace's timer, late, asks too, and two inputs went in for one frame
     counted. The second request is told to skip.
   - After a long rollback the game ran a frame behind the timer, with two pad reads waiting where
-    the codes expect one. A read now waits, up to 3 polls, until the game has taken the last.
+    the codes expect one. A read now waits, up to 3 polls, until the game has taken the last
+    (but an advance's second, which comes with the first one's read waiting, as in Dolphin). The
+    refresh it waits is made up by an advance later.
 - **A checksum for the frame it is.** Slippi's game code sends a frame's number with the checksum
   of the frame before when it has none for its newest frame. The port hands the game such a
   checksum as the frame's it belongs to (`remote_sum`), or Slippi's desync detection ends a match

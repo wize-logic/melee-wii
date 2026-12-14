@@ -338,7 +338,8 @@ The version is `MELEE_WII_VERSION` in `wii/src/launcher.h`.
   contributors.
 - [Project Slippi](https://github.com/project-slippi): Slippi, its online code and files. The
   client in `wii/src/slippi` is GPL (`wii/src/slippi/LICENSE`).
-- [SlippWii](https://github.com/2gifts/SlippWii) by 2gifts: Slippi Online on a real Wii.
+- [SlippWii](https://github.com/2gifts/SlippWii) by 2gifts: Slippi Online on a real Wii, and
+  how a game that falls behind its opponent catches up (the refreshes it missed made up).
   [Slippi Nintendont](https://github.com/project-slippi/Nintendont): the console connection's
   protocol.
 - [Melee Unlocked for Wii](https://github.com/Hero88go/melee-wii) by Hero88go and Seimy (GPL-2.0

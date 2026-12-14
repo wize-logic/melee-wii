@@ -61,3 +61,8 @@ a Wii Remote or its Classic Controller for a second, or press the console's **RE
 
 Settings, controllers, Slippi Online's input delay, 20XX, cheats and what to do when something
 goes wrong: the [README](README.md).
+
+Stuck, or have a question? Ask on the Discord: [![Discord Badge]][discord]
+
+[discord]: https://discord.gg/sKRc9PusZQ
+[Discord Badge]: https://img.shields.io/badge/discord-join-7289DA?logo=discord&logoColor=FFFFFF

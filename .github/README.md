@@ -6,11 +6,13 @@ Super Smash Bros Melee \
 
 [actions]: https://github.com/doldecomp/melee/actions/workflows/build.yml
 [discord]: https://discord.gg/hKx3FJJgrV
+[wii-discord]: https://discord.gg/sKRc9PusZQ
 [progress]: https://decomp.dev/doldecomp/melee
 
 [Build Status]: https://github.com/doldecomp/melee/actions/workflows/build.yml/badge.svg
 [Linked Progress]: https://decomp.dev/doldecomp/melee.svg?mode=shield&measure=complete_code&label=linked&category=all
 [Discord Badge]: https://img.shields.io/discord/727908905392275526?color=%237289DA&logo=discord&logoColor=%23FFFFFF
+[Wii Discord Badge]: https://img.shields.io/badge/discord-join-7289DA?logo=discord&logoColor=FFFFFF
 
 This repo contains a matching decompilation of Super Smash Bros Melee (US).
 
@@ -19,6 +21,8 @@ This repo contains a matching decompilation of Super Smash Bros Melee (US).
 > game running natively on the Wii as a Homebrew Channel program, from your own disc image, with a
 > launcher and Slippi Online with rollback. See [wii/README.md](../wii/README.md). Everything else
 > here is the decompilation.
+>
+> Help, questions and news about Melee for the Wii: [![Wii Discord Badge]][wii-discord]
 
 > [!TIP]
 > The DOL this repository builds can be shifted! Meaning you are able to now add and remove code as you see fit, for modding or research purposes.

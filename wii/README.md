@@ -1,5 +1,7 @@
 # Melee for the Wii
 
+[![Discord Badge]][discord]
+
 Super Smash Bros. Melee running natively on the Wii as a Homebrew Channel program, from your own
 disc image, with a launcher and Slippi Online.
 
@@ -13,7 +15,11 @@ disc image, with a launcher and Slippi Online.
 - **Slippi Online** is a Slippi client on the Wii itself, with rollback, against players on Slippi
   Dolphin, over a LAN adapter or Wi-Fi.
 
-Setting up for the first time: [the quick start](QUICKSTART.md).
+Setting up for the first time: [the quick start](QUICKSTART.md). Help, questions and news: the
+[Discord][discord].
+
+[discord]: https://discord.gg/sKRc9PusZQ
+[Discord Badge]: https://img.shields.io/badge/discord-join-7289DA?logo=discord&logoColor=FFFFFF
 
 Unofficial: not made by, affiliated with or endorsed by Nintendo or Project Slippi. No game files
 are in this repository or in a release.
@@ -277,6 +283,8 @@ USB drive). The disc and mod images can be on either.
   starts, or set `skip=0` in `settings.ini`.
 - **Online games run badly:** turn Diagnostics on, play, and read the records with
   `wii/tools/gamelog.py` ([docs/netplay.md](docs/netplay.md#diagnostics)).
+- **Anything else:** ask on the [Discord][discord], with `logs/log.txt` from `/apps/melee` on the
+  drive Melee was started from.
 
 ## Building
 

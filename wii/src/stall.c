@@ -337,7 +337,7 @@ static void crash_screen(const char* name, const PPCContext* c)
         const char* melee_wii_app_dir(void);
         printf(" The details are in %s/logs/log.txt.\n\n", melee_wii_app_dir());
     }
-    printf(" Press RESET to go back to the Homebrew Channel.\n");
+    printf(" Press RESET to go back to %s.\n", wl_platform_loader_name());
     VIDEO_SetNextFramebuffer(fb);
     VIDEO_SetBlack(false);
     VIDEO_Flush();

@@ -25,6 +25,7 @@ int melee_wii_disc_read(unsigned int offset, void* buf, unsigned int len);
 unsigned long long melee_wii_disc_size(void);
 int launcher_slippi_folder(void);
 void melee_wii_exit(void);
+const char* wl_platform_loader_name(void); /* wl/platform/platform.h */
 int so_link_detect(void);
 const char* so_link_name(int link);
 enum { SO_LINK_WIRED = 1, SO_LINK_WIFI = 2 }; /* (slippi/so_link.h's SoLink) */
@@ -263,7 +264,7 @@ static void draw_main(int focus_index, const SlippiStatus* st)
 {
     static const char* const titles[ITEM_COUNT] = {
         "Melee", "Slippi Online", "20XX", "Settings", "Game info", "Check for updates",
-        "Exit to the Homebrew Channel",
+        "Exit to the Homebrew Channel", /* (or the Wii Menu: below) */
     };
     char sub[ITEM_COUNT][120];
     char line[128];
@@ -292,6 +293,9 @@ static void draw_main(int focus_index, const SlippiStatus* st)
         int i = s_items[n];
         int y = 118 + n * pitch;
         const char* title = i == ITEM_MOD && !s_mods[s_mod_pick].is_20xx ? "Modded Melee" : titles[i];
+        if (i == ITEM_EXIT && strcmp(wl_platform_loader_name(), "the Wii Menu") == 0) {
+            title = "Exit to the Wii Menu";
+        }
         int focused = n == focus_index;
         unsigned int title_color = focused            ? DARK
                                    : i == ITEM_ONLINE ? GREEN
@@ -486,12 +490,13 @@ static void check_for_updates(void)
     }
     {
         char error[128];
+        char again[96];
         if (update_install(update_progress, error, sizeof(error)) < 0) {
             update_outcome("The update failed", RED, error, "Press A to continue");
             return;
         }
-        update_outcome("Updated", GREEN, "Start Melee for the Wii again from the Homebrew Channel.",
-                       "Press A to exit");
+        snprintf(again, sizeof(again), "Start Melee for the Wii again from %s.", wl_platform_loader_name());
+        update_outcome("Updated", GREEN, again, "Press A to exit");
         gfx_shutdown();
         input_shutdown();
         melee_wii_exit();

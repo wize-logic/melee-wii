@@ -86,6 +86,7 @@ int melee_wii_wifi_tune(void* config, int rateset, int retry) __attribute__((wea
 const char* melee_wii_wifi_report(void) __attribute__((weak));
 int melee_wii_wifi_roam_guard(void) __attribute__((weak));       /* wii/src/wifi.c */
 void melee_wii_fatal(const char* fmt, ...) __attribute__((weak, format(printf, 1, 2))); /* wii/src/main.c */
+const char* wl_platform_loader_name(void); /* wl/platform/platform.h */
 
 /* The game's current scene, read the same way pad.c does: the low 16 bits of
  * the word rotated left 8 are (minor << 8) | major; online in-game is 0x0208.
@@ -180,7 +181,7 @@ static u32 NetUpThread(void* unused)
                         melee_wii_fatal("Wi-Fi roaming could not be turned off.\n\n"
                                         "Its 10-second scan spikes netplay latency, so\n"
                                         "Melee is stopping rather than play with it on.\n\n"
-                                        "Returning to the Homebrew Channel.");
+                                        "Returning to %s.", wl_platform_loader_name());
                     }
                     return 0; /* (melee_wii_fatal does not return) */
                 }

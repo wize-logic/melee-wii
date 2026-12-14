@@ -69,7 +69,8 @@ screen), a delay-based netcode (rollback only), and any disc other than NTSC 1.0
 
 To return to the Homebrew Channel: in the launcher, choose **Exit** (or press HOME on a Wii
 Remote). During a game, hold **HOME** on a Wii Remote or its Classic Controller for a second, or
-press the console's **RESET** button.
+press the console's **RESET** button. Started from a channel of its own instead (a forwarder
+installed from a WAD), Melee returns to the Wii Menu the same ways.
 
 The disc image is looked for as `/apps/melee/game.iso`, `/apps/melee/GALE01.iso`,
 `/games/GALE01.iso`, `/games/melee.iso` and `/melee.iso`, on the SD card and then on a USB drive.
@@ -225,8 +226,8 @@ setting on checks the image's files (about 40 s). For 20XX 5.0.2, 49 of 75 stage
   controller of its number when none is plugged in there: + is Start, ZR is Z, ZL a full L press,
   the right stick the C-stick. No rumble. A Wii Remote alone is for the launcher only.
 - **HOME** on a Wii Remote (or its Classic Controller), held for a second during the game, leaves
-  for the Homebrew Channel, as the console's RESET button does. In the launcher, HOME leaves at
-  once.
+  for the Homebrew Channel, or the Wii Menu when started from a WAD's channel, as the console's
+  RESET button does. In the launcher, HOME leaves at once.
 
 ## Cheats
 

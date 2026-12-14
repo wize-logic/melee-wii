@@ -636,6 +636,7 @@ int main(int argc, char** argv)
     MALLOC_MEM2 = 1;
 
     keep_loader_stub();
+    wl_platform_launch_init(); /* before the IOS reload, which loses ES's title */
     wl_platform_fs_ios_init(NULL);
     wl_platform_system_init();
     wl_platform_set_exit_hook(before_exit);
@@ -657,6 +658,8 @@ int main(int argc, char** argv)
     melee_wii_wc24_suspend();
 
     WL_LOG_I("melee", "Super Smash Bros. Melee for the Wii");
+    WL_LOG_I("melee", "started as title %016llx: leaving goes to %s",
+             (unsigned long long) wl_platform_launch_title(), wl_platform_loader_name());
     {
         void melee_wii_fp_fingerprint(void) __attribute__((weak));
         if (melee_wii_fp_fingerprint != NULL) {

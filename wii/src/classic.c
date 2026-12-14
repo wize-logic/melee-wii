@@ -10,8 +10,10 @@
  * magnitude, on a circle.
  *
  * HOME, on any Remote or its Classic Controller, held for a second leaves
- * for the Homebrew Channel as the console's RESET button does: the system
- * watch thread (main.c's tick) asks here and leaves as it does for RESET. */
+ * as the console's RESET button does, for the Homebrew Channel, or the Wii
+ * Menu when Melee was started from a channel of its own (a forwarder
+ * installed from a WAD: wl_platform_launch_init): the system watch thread
+ * (main.c's tick) asks here and leaves as it does for RESET. */
 
 #include <math.h>
 #include <string.h>

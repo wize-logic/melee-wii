@@ -39,10 +39,51 @@ uint32_t wl_platform_system_events(void) {
 
 // The Homebrew Channel (and the loaders that copy it) leave a reload stub at 0x80001800 with
 // "STUBHAXX" after its first word; libogc's exit jumps there. Without one (Dolphin booting the DOL
-// itself) there is nothing to go back to and the jump lands at 0, so leaving powers off instead.
+// itself) there is nothing to go back to and the jump lands at 0, so leaving powers off instead
+// (on a Wii, it goes to the Wii Menu: wl_platform_launch_init).
 // Dolphin writes the signature with no code before it (the first word 0): that is no stub either.
 static bool loader_stub(void) {
     return memcmp((const void *)0x80001804, "STUBHAXX", 8) == 0 && *(const volatile uint32_t *)0x80001800 != 0u;
+}
+
+// What started the program, noted by wl_platform_launch_init before an IOS reload (ES's title goes
+// with it). Started from a channel of its own (a forwarder installed from a WAD), or with no stub
+// to go back to on a Wii, WL_EXIT_LOADER goes to the Wii Menu. Under Dolphin, as it always did.
+static uint64_t g_title;
+static bool g_to_menu;
+
+// The Homebrew Channel's titles (00010001-...) through its versions: AF1BF516 (1.0.0 to 1.0.6),
+// HAXX, JODI, LULZ, and the Open Homebrew Channel's OHBC
+static bool homebrew_channel(uint64_t title) {
+    static const uint32_t ids[] = {0xAF1BF516u, 0x48415858u, 0x4A4F4449u, 0x4C554C5Au, 0x4F484243u};
+    for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
+        if ((uint32_t)title == ids[i]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void wl_platform_launch_init(void) {
+    u64 title = 0;
+    s32 fd = IOS_Open("/dev/dolphin", 0);
+    if (fd >= 0) {
+        IOS_Close(fd);
+        return; // Dolphin: leaving powers off without a stub, as its --batch runs want
+    }
+    if (ES_GetTitleID(&title) < 0) {
+        title = 0;
+    }
+    g_title = title;
+    g_to_menu = ((title >> 32) == 0x00010001u && !homebrew_channel(title)) || !loader_stub();
+}
+
+uint64_t wl_platform_launch_title(void) {
+    return g_title;
+}
+
+const char *wl_platform_loader_name(void) {
+    return g_to_menu ? "the Wii Menu" : "the Homebrew Channel";
 }
 
 static void (*g_exit_hook)(void);
@@ -60,6 +101,9 @@ WL_NORETURN void wl_platform_exit(WlExitTarget target) {
     }
     if (g_exit_hook != NULL) {
         g_exit_hook();
+    }
+    if (target == WL_EXIT_LOADER && g_to_menu) {
+        target = WL_EXIT_WII_MENU;
     }
     if (target == WL_EXIT_LOADER && !loader_stub()) {
         target = WL_EXIT_POWER_OFF;

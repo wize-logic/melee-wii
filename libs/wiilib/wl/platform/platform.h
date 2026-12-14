@@ -14,18 +14,32 @@
 void wl_platform_system_init(void);
 
 typedef enum {
-    WL_EXIT_LOADER = 0, // return to the Homebrew Channel (or whatever loaded the program)
+    WL_EXIT_LOADER = 0, // return to the Homebrew Channel (or whatever loaded the program; see
+                        // wl_platform_launch_init)
     WL_EXIT_WII_MENU,
     WL_EXIT_POWER_OFF
 } WlExitTarget;
 
 enum { WL_SYS_RESET = 1u << 0, WL_SYS_POWER = 1u << 1 };
 
+// Notes what started the program: first thing, before wl_platform_fs_ios_init (an IOS reload
+// loses ES's title). Started from a channel of its own, as a forwarder installed from a WAD, and
+// not the Homebrew Channel, or with no loader's stub to go back to, WL_EXIT_LOADER goes to the Wii
+// Menu. Under Dolphin, nothing changes.
+void wl_platform_launch_init(void);
+
+// ES's title the program was started as (0: ES did not say, or Dolphin).
+uint64_t wl_platform_launch_title(void);
+
+// Where WL_EXIT_LOADER goes, for the player: "the Wii Menu" or "the Homebrew Channel".
+const char *wl_platform_loader_name(void);
+
 // The buttons pressed since the last call (WL_SYS_*), cleared.
 uint32_t wl_platform_system_events(void);
 
 // Flushes the log, unmounts the SD card and the USB drive (their caches written out) and leaves.
-// WL_EXIT_LOADER powers off when no loader left a stub to return to (Dolphin booting the DOL).
+// WL_EXIT_LOADER powers off when no loader left a stub to return to under Dolphin (booting the
+// DOL), and goes to the Wii Menu on a Wii.
 WL_NORETURN void wl_platform_exit(WlExitTarget target);
 
 // A function wl_platform_exit runs first, once, on the thread that leaves, before its own steps:

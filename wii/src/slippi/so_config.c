@@ -32,7 +32,7 @@ void so_config_defaults(SoConfig *config)
 	config->poll_ms = 2;
 	config->wifi_rateset = SO_AUTO_U16;
 	config->wifi_retry = SO_AUTO;
-	config->delay_adjust = 1;
+	config->delay_adjust = 0;
 	config->use_suggestions = 1;
 	config->send_suggestions = SO_AUTO;
 }
@@ -41,10 +41,9 @@ void so_config_apply_link(SoConfig *config, int detected)
 {
 	int link = config->connection != SO_CONNECTION_AUTO ? config->connection : detected;
 	config->wifi = link == SO_CONNECTION_WIFI;
-	/* The input delay goes with the connection and the opponent's ping,
-	 * unless it is manual (so_client_match_delay):
-	 * until there is an opponent, the least it can be */
-	config->delay = config->delay_override ? config->delay_override : so_config_auto_delay(config->wifi, 0);
+	/* The input delay goes with the connection, unless it is manual
+	 * (so_client_match_delay) */
+	config->delay = config->delay_override ? config->delay_override : so_config_auto_delay(config->wifi);
 	if (config->net_io == SO_NET_IO_AUTO)
 		config->net_io = config->wifi ? SO_NET_IO_POLL : SO_NET_IO_THREADS;
 	if (config->pad_pacing == SO_AUTO)
@@ -55,10 +54,9 @@ void so_config_apply_link(SoConfig *config, int detected)
 		config->ack_delay_us = config->wifi ? SO_WIFI_ACK_DELAY_US : 0;
 }
 
-u8 so_config_auto_delay(int wifi, u32 ping_ms)
+u8 so_config_auto_delay(int wifi)
 {
-	u8 delay = ping_ms <= 50 ? 2 : ping_ms <= 100 ? 3 : 4;
-	return wifi ? delay + 1 : delay;
+	return wifi ? 2 : 1;
 }
 
 /* One of `names` (index = value); "auto" is 0 in every list. */

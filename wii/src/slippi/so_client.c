@@ -533,9 +533,8 @@ const SoConfig *so_client_config(void)
 }
 
 /* The input delay for the next game, as the game is told it (the client
- * lock held): the manual one, else by the connection and the round
- * trip to the opponent measured since connecting (so_config_auto_delay).
- * Without a reading yet, the middle one. */
+ * lock held): the manual one, else the connection's (so_config_auto_delay).
+ * The round trip to the opponent since connecting is logged with it. */
 static u32 delay_ping_ms;
 static int delay_samples;
 
@@ -549,7 +548,7 @@ u8 so_client_match_delay(void)
 		return c.config.delay;
 	}
 	ping = so_np_connect_ping_ms(&samples);
-	delay = so_config_auto_delay(c.config.wifi, samples ? ping : 75);
+	delay = so_config_auto_delay(c.config.wifi);
 	if (delay != c.config.delay || (samples != 0) != (delay_samples != 0))
 		so_log("client: delay %u (%s, ping %u ms from %d readings)", (unsigned)delay,
 			c.config.wifi ? "Wi-Fi" : "wired", (unsigned)ping, samples);

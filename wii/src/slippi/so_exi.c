@@ -372,7 +372,7 @@ static int stage_allowed(u16 stage)
 
 /* ---- the input delay changed during a game ---------------------------------
  *
- * The delay_adjust setting (config.ini; on unless delay_adjust=0, and only
+ * The delay_adjust setting (config.ini; off unless delay_adjust=1, and only
  * with the automatic delay): so_delay_adj.c says when, by the ping, and this
  * makes the change. Slippi fixes the delay for a game: its game code
  * (TriggerSendInput, at HSD_PadRenewRawStatus) keeps the last `delay` pads in a ring in its data
@@ -441,7 +441,7 @@ static int adj_wanted(s32 frame, u8 delay)
 	so_delay_adj_note(&s_adj.when, so_np_max_ping_us());
 	if (cfg == NULL || !cfg->delay_adjust || cfg->delay_override || s_adj.off || !so_rollback_active())
 		return 0;
-	return so_delay_adj_look(&s_adj.when, frame, delay, so_config_auto_delay(cfg->wifi, 0));
+	return so_delay_adj_look(&s_adj.when, frame, delay, so_config_auto_delay(cfg->wifi));
 }
 
 static void adj_fail(const char *what, s32 frame)

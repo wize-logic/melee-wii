@@ -598,9 +598,9 @@ static void settings(LauncherSettings* s)
         { "Slippi Online", "Rumble", ON_OFF, 2, &rumble,
           "Controller rumble in online games." },
         { NULL, "Delay frames", DELAY, 2, &delay,
-          "Auto picks it from the ping. Manual: set on the character screen." },
-        /* (no row for config.ini's delay_adjust=1, the delay following the ping during a
-         * game too: slippi/so_exi.c has it, off and untested; a line in config.ini turns it on) */
+          "Auto: 1 frame wired, 2 on Wi-Fi. Manual: set on the character screen." },
+        /* (no row for config.ini's delay_adjust=1, the automatic delay following the ping
+         * during a game: slippi/so_exi.c has it, off by default; a line in config.ini turns it on) */
         { "Melee (offline)", "Controller fix", FIX, 3, &s->controller_fix,
           "UCF 0.84 for offline play. Online always has it." },
         { NULL, "Lag reduction", LAG, 3, &s->lag_reduction,

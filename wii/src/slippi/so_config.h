@@ -47,7 +47,7 @@ typedef struct {
 	u16 local_port;	/* 0: random in 41000-50999, as Dolphin picks */
 	char app_version[24];
 	/* The online input delay in frames for the next game: the override, or
-	 * what goes with the connection and the opponent's ping
+	 * what goes with the connection
 	 * (so_config_auto_delay; so_client_match_delay keeps it) */
 	u8 delay;
 	/* input_delay=manual (the launcher's setting): the delay picked on the
@@ -55,8 +55,8 @@ typedef struct {
 	 * until one is). 0, input_delay=auto: none. (An old input_delay=1-9 is
 	 * manual with that number.) */
 	u8 delay_override;
-	/* delay_adjust (config.ini only, no launcher setting; on unless
-	 * delay_adjust=0): the automatic delay also follows the ping during a
+	/* delay_adjust (config.ini only, no launcher setting; off unless
+	 * delay_adjust=1): the automatic delay also follows the ping during a
 	 * game, a frame at a time (so_delay_adj.h says when; so_exi.c: each
 	 * change repeats or drops one input) */
 	u8 delay_adjust;
@@ -152,10 +152,13 @@ void so_config_defaults(SoConfig *config);
  * connection gets the wired profile. */
 void so_config_apply_link(SoConfig *config, int detected);
 
-/* The input delay that goes with a connection and a round trip to the
- * opponent: on Wi-Fi 3 frames up to 50 ms, 4 up to 100 and 5 over; wired,
- * one fewer each. */
-u8 so_config_auto_delay(int wifi, u32 ping_ms);
+/* The input delay a game starts at with Auto: wired 1 frame, Wi-Fi 2, as
+ * Slippi Dolphin players use, kept for the whole game; rollback covers the
+ * rest (delay_adjust=1 makes it go up from there while the ping is high).
+ * (Through 1.2.0 it went by the ping too, 2 to 4 wired and 3 to 5 on Wi-Fi:
+ * on the console's recordings the opponent's inputs then came 2 frames before
+ * they were needed, and rollback had almost nothing to do.) */
+u8 so_config_auto_delay(int wifi);
 /* Applies config.ini text; unknown keys and bad values are logged and
  * skipped. Comment lines start with '#' or ';' (connect codes contain '#',
  * so only whole lines are comments). */

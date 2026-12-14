@@ -218,7 +218,9 @@ setting on checks the image's files (about 40 s). For 20XX 5.0.2, 49 of 75 stage
 
 ## Controllers
 
-- **GameCube controllers**, with rumble.
+- **GameCube controllers**, with rumble. One unplugged and plugged back in is found again within a
+  frame or two, online games too. The log says when a controller goes and comes back (`pad: port
+  1: ...`), with what answered on the port.
 - **A Wii Remote with a Classic Controller** (or Classic Controller Pro) plays as the GameCube
   controller of its number when none is plugged in there: + is Start, ZR is Z, ZL a full L press,
   the right stick the C-stick. No rumble. A Wii Remote alone is for the launcher only.

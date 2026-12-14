@@ -352,10 +352,72 @@ static u32 read_pads(PADStatus* status)
     return r;
 }
 
+/* ---- a controller unplugged and plugged back in ----------------------------
+ * libogc, as the SDK, finds a controller plugged into a port only when the
+ * port is reset; the game resets each port its read says has none
+ * (HSD_PadRenewRawStatus). In an online game Slippi's input code
+ * (TriggerSendInput, hooked in that function) first replaces the read with
+ * each player's input by their online port, so a port the local player's
+ * controller left was given an opponent's input, or the local one's from
+ * frames before, and the controller was not found again until the game
+ * ended. So each read resets those ports itself, before the game sees the
+ * read, and the game's PADReset leaves them alone. A port a Classic
+ * Controller stands in for is not reset (it would read "not ready" while the
+ * reset runs, and its Classic Controller would drop out). The log says when
+ * a controller goes and comes. */
+static s8 s_present[4] = {-1, -1, -1, -1}; /* -1: not known yet */
+static u32 s_lost;                          /* the ports whose controller went */
+static u32 s_reset_here;                    /* the ports this read reset */
+static u32 s_drops;
+
+static void note_ports(const PADStatus* status)
+{
+    for (int chan = 0; chan < 4; chan++) {
+        s8 now;
+        if (status[chan].err == PAD_ERR_NONE) {
+            now = 1;
+        } else if (status[chan].err == PAD_ERR_NO_CONTROLLER) {
+            now = 0;
+        } else {
+            continue; /* being reset, or a read in the middle of a poll */
+        }
+        if (now == s_present[chan]) {
+            continue;
+        }
+        if (now) {
+            OSReport("pad: port %d: a controller (type %08x)%s\n", chan + 1, (unsigned) SI_GetType(chan),
+                     s_lost & (1u << chan) ? ", back" : "");
+            s_lost &= ~(1u << chan);
+        } else if (s_present[chan] == 1) {
+            s_drops++;
+            s_lost |= 1u << chan;
+            OSReport("pad: port %d: the controller is gone (%u times so far); the port is reset until one "
+                     "answers\n", chan + 1, (unsigned) s_drops);
+        }
+        s_present[chan] = now;
+    }
+}
+
+static void reset_empty_ports(const PADStatus* status)
+{
+    u32 mask = 0;
+    for (int chan = 0; chan < 4; chan++) {
+        if (status[chan].err == PAD_ERR_NO_CONTROLLER) {
+            mask |= 0x80000000u >> chan;
+        }
+    }
+    s_reset_here = mask;
+    if (mask != 0) {
+        PAD_Reset(mask);
+    }
+}
+
 u32 PADRead(PADStatus* status)
 {
     u32 r = read_pads(status);
+    note_ports(status);
     r |= classic_ports(status);
+    reset_empty_ports(status);
     if (s_steps != 0) {
         play_script(status);
     }
@@ -364,7 +426,9 @@ u32 PADRead(PADStatus* status)
 
 int PADReset(unsigned long mask)
 {
-    return PAD_Reset(mask) != 0;
+    mask &= ~s_reset_here; /* (reset by the read already) */
+    s_reset_here = 0;
+    return mask == 0 || PAD_Reset(mask) != 0;
 }
 
 BOOL PADRecalibrate(u32 mask)

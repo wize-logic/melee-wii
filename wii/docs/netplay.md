@@ -78,7 +78,9 @@ the match's heap. The port finds them from the game's own records.
 ### Only what changed is copied
 
 While a rollback game runs, MEM1 above 2 MB is mapped through the CPU's page table instead of a
-block translation (`mmu_track.c`), so the CPU marks each 4 KB page it writes.
+block translation (`mmu_track.c`), so the CPU marks each 4 KB page it writes. The page table
+(64 KB, aligned to its size) is taken with the savestates' memory as Slippi Online starts, and
+kept: by a game's start the game's ARAM and files have split MEM2, and such a block may be gone.
 
 - The state is cut into 512-byte pieces, each with its copy in a buffer of MEM2 and that copy's
   64-bit hash.

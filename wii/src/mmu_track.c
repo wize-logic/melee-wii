@@ -100,6 +100,19 @@ static int insert(u32 ea, u32 pa, int idx)
     return -1;
 }
 
+/* The page table, aligned to its size, taken with the savestates' memory as
+ * Slippi Online starts (so_rollback.c reserve), and kept: taken at a game's
+ * start, when the game's ARAM and files have split MEM2, such a block may be
+ * gone, and the game has no rollback ("no page tracking"). From Hero88go and
+ * Seimy's Melee Unlocked for Wii, where a real Wii found none. */
+int melee_wii_mmu_track_reserve(void)
+{
+    if (s_htab == NULL) {
+        s_htab = memalign(HTAB_SIZE, HTAB_SIZE);
+    }
+    return s_htab != NULL ? 0 : -1;
+}
+
 int melee_wii_mmu_track_start(void)
 {
     u32 level, htab_pa;

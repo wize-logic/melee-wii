@@ -290,26 +290,35 @@ void melee_wii_audio_counts(unsigned int* serviced, unsigned int* guarded, unsig
 
 static void hash_check(void);
 
+int melee_wii_mmu_track_reserve(void); /* wii/src/mmu_track.c */
+
 static void reserve(void)
 {
+    /* the page table first: 64 KB aligned, while such a block is free */
+    if (melee_wii_mmu_track_reserve() < 0) {
+        log_memory("(no room for the page table)");
+    }
     if (s_area[0] == NULL) {
         s_area[0] = memalign(32, AREA_0);
     }
     if (s_area[1] == NULL) {
         s_area[1] = memalign(32, AREA_1);
     }
-    if (s_changed_page == NULL) {
-        s_segs = malloc(MAX_SEGS * sizeof(Seg));
-        s_hash = malloc(MAX_SEGS * sizeof(u64));
-        s_live = malloc(MAX_SEGS * sizeof(u64));
-        s_marked = malloc(MAX_SEGS * sizeof(int));
-        s_runs = malloc(MAX_SEGS * sizeof(Run));
-        s_extra = malloc(MAX_SEGS * sizeof(int));
-        s_changed_page = malloc(MAX_SEGS);
-        s_cur = malloc(MAX_SEGS * sizeof(u16));
-        s_recs = malloc(MAX_RECS * sizeof(Rec));
-        s_free = malloc((AREA_0 + AREA_1) / BUF_SIZE * sizeof(u16));
-    }
+    /* each table on its own: after a failure, only the missing ones again
+     * (all of them again lost those already taken, and with them the room
+     * for the rest) */
+#define RESERVE_ARRAY(ptr, count) do { if ((ptr) == NULL) (ptr) = malloc((count) * sizeof(*(ptr))); } while (0)
+    RESERVE_ARRAY(s_segs, MAX_SEGS);
+    RESERVE_ARRAY(s_hash, MAX_SEGS);
+    RESERVE_ARRAY(s_live, MAX_SEGS);
+    RESERVE_ARRAY(s_marked, MAX_SEGS);
+    RESERVE_ARRAY(s_runs, MAX_SEGS);
+    RESERVE_ARRAY(s_extra, MAX_SEGS);
+    RESERVE_ARRAY(s_changed_page, MAX_SEGS);
+    RESERVE_ARRAY(s_cur, MAX_SEGS);
+    RESERVE_ARRAY(s_recs, MAX_RECS);
+    RESERVE_ARRAY(s_free, (AREA_0 + AREA_1) / BUF_SIZE);
+#undef RESERVE_ARRAY
     if (s_area[0] == NULL || s_area[1] == NULL || s_changed_page == NULL || s_cur == NULL || s_recs == NULL ||
         s_free == NULL || s_segs == NULL || s_hash == NULL || s_live == NULL || s_marked == NULL || s_runs == NULL || s_extra == NULL) {
         log_memory("(no room for the savestates)");

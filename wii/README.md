@@ -341,6 +341,8 @@ The version is `MELEE_WII_VERSION` in `wii/src/launcher.h`.
 - [SlippWii](https://github.com/2gifts/SlippWii) by 2gifts: Slippi Online on a real Wii.
   [Slippi Nintendont](https://github.com/project-slippi/Nintendont): the console connection's
   protocol.
+- [Melee Unlocked for Wii](https://github.com/Hero88go/melee-wii) by Hero88go and Seimy (GPL-2.0
+  or later): the page table taken as Slippi Online starts.
 - [ENet](http://enet.bespin.org/) by Lee Salzman (MIT, `wii/src/slippi/enet`).
 - [20XX Hack Pack](https://github.com/DRGN-DRC/20XX-HACK-PACK). Nothing of it is in this
   repository.

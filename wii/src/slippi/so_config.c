@@ -32,6 +32,7 @@ void so_config_defaults(SoConfig *config)
 	config->poll_ms = 2;
 	config->wifi_rateset = SO_AUTO_U16;
 	config->wifi_retry = SO_AUTO;
+	config->delay_adjust = 1;
 }
 
 void so_config_apply_link(SoConfig *config, int detected)

@@ -176,15 +176,37 @@ connection and the round trip to them (`so_config_auto_delay`):
   the launcher's setting only: `so_wii.c`, `apply_online_boot`). A game shows the ping in the
   corner where Slippi showed the delay.
 
-**`delay_adjust=1`** in `config.ini` (off without it; only with Auto) lets the delay follow the
-ping during a game, up or down a frame at a time: when the median ping of the last 3 s has been
-5 ms past the delay's limit for 3 s, and not within 10 s of the start or of the last change. Slippi
-fixes the delay for a game, so a change rewrites the game's ring of delayed pads and what the
-opponent is sent (`so_exi.c`, "the input delay changed during a game"): a longer delay repeats one
-frame of the player's input, a shorter one drops one. It checks the game's data against the pad it
-is answering before writing, and turns itself off for the session if anything is not as expected.
-Untested against a PC opponent's desync check: the log's `game: delay N -> M ...` lines say when
-it acted.
+**During a game** (with Auto; `delay_adjust=0` in `config.ini` turns it off) the delay follows the
+ping, a frame at a time (`so_delay_adj.c`):
+
+- **The level** is the 90th percentile of the last 5 s of pings (a reading each played frame), not
+  the median. Most waits come from the opponent's packets arriving late in bursts, and the ping
+  climbs in each one. A connection that is fine most of the time and late in bursts still counts
+  as late.
+- **The ladder** starts at the connection's least delay (Wi-Fi 3, wired 2): up to 50 ms the least,
+  up to 100 ms one more, up to 150 ms two more, over that three more.
+- **Up** a frame when the level has been 5 ms past the rung's limit for 3 s, not within 5 s of the
+  start or of the last change.
+- **Down** a frame when it has been 10 ms under the rung below's limit for 10 s. Not within 20 s of
+  the last change or 30 s of a wait for the opponent's inputs, and never below the delay the game
+  started at. On the console's recordings, going down by the ping alone doubled some games' waits.
+
+Why a longer delay helps this side: Slippi's time sync lines up the two sides' pads by their frame
+numbers (game frame plus delay). So a frame more delay makes this side play a frame later against
+the opponent's inputs, and the game waits only when those are late by more than the rollback window
+(7 frames) plus this side's delay. Replayed over 44 recorded games (`delay_adj_test --replay`,
+`wii/tests/host`), the rule made about one change a game. By that test's estimate it cut the waits
+for inputs by about 12% (772 to 677), and no game came out with more. The gain is small because a
+burst of 100 to 400 ms is longer than one extra frame covers.
+
+Slippi fixes the delay for a game, so a change rewrites the game's ring of delayed pads and what the
+opponent is sent (`so_exi.c`, "the input delay changed during a game"). A longer delay repeats one
+frame of the player's input, and a shorter one drops one. It checks the game's data against the pad
+it is answering before writing, and turns itself off for the session if anything is not as
+expected. The log's `game: delay N -> M ...` lines say when it acted, and a line at the end of the
+game says how many times. In its first two games against Slippi Dolphin it changed the delay five
+times with no desync, and by the same estimate the waits were 190 where they would have been about
+330.
 
 ## The connection
 
@@ -273,7 +295,7 @@ every key.
 | Key | Values | Default |
 |---|---|---|
 | `input_delay` | `auto`, `manual` (an old `1`–`9` is `manual` with that number, until `delay.txt` names one) | `auto` |
-| `delay_adjust` | `0`, `1` | `0` |
+| `delay_adjust` | `0`, `1` | `1` |
 | `chat`, `rumble` | `0`, `1` | `1` (`rumble.txt`, which the launcher's Rumble setting writes, wins) |
 | `wifi_rate` | `wii`, `54`, `1` | `wii` |
 | `wifi_retries` | `wii`, `1`–`15` | `wii` |

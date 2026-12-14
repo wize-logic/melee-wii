@@ -172,6 +172,11 @@ from the connection and the ping, as the match starts:
 | up to 100 ms | 3 | 4 |
 | over | 4 | 5 |
 
+During the match, Auto also raises the delay a frame at a time while the ping stays high, up to 3
+frames over the least (Wi-Fi 6, wired 5), and brings it back down when the ping recovers, never
+below where the match started. Each change repeats or drops one frame of your input. The log says
+when it happened (`game: delay 4 -> 5 ...`).
+
 **Delay frames** set to **Manual** in Settings puts a delay setting on the online character
 select screen instead, below the connection (LAN or WiFi): 1 to 9 frames with its - and +,
 starting at 2 and kept from then on. More settings, by hand, in

@@ -15,8 +15,9 @@ The Wi-Fi signal is the last frame the Wii's Wi-Fi module received, as IOS
 keeps it (0x800031A0; the SDK's WDGetRadioLevel). Read as a signed byte it is
 dBm, by the SDK's levels: 3 from -60, 2 from -75, 1 from -85, else 0.
 
-With config.ini's delay_adjust=1, the summary lists each change of the
-input delay during the game (when, and the new delay).
+With the automatic delay (unless config.ini's delay_adjust=0), the summary
+lists each change of the input delay during the game (when, and the new
+delay).
 
 A poll is the game asking for a frame's inputs: once a frame, more when it
 waits. A poll's line holds what happened until the next one.

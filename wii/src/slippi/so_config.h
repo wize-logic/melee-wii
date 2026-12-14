@@ -55,9 +55,10 @@ typedef struct {
 	 * until one is). 0, input_delay=auto: none. (An old input_delay=1-9 is
 	 * manual with that number.) */
 	u8 delay_override;
-	/* delay_adjust=1 (config.ini only, no launcher setting; off unless set): the automatic
-	 * delay also follows the ping during a game, a frame at a time
-	 * (so_exi.c: each change repeats or drops one input) */
+	/* delay_adjust (config.ini only, no launcher setting; on unless
+	 * delay_adjust=0): the automatic delay also follows the ping during a
+	 * game, a frame at a time (so_delay_adj.h says when; so_exi.c: each
+	 * change repeats or drops one input) */
 	u8 delay_adjust;
 	u32 lan_ip;	/* forced ipAddressLan; 0: this console's address */
 	u32 log_host;	/* send log lines to this PC over UDP; 0: off */

@@ -9,6 +9,7 @@
 #include "so_rollback.h"
 #include "so_alloc.h"
 #include "so_client.h"
+#include "so_delay_adj.h"
 #include "so_entropy.h"
 #include "so_files.h"
 #include "so_netplay.h"
@@ -370,10 +371,10 @@ static int stage_allowed(u16 stage)
 
 /* ---- the input delay changed during a game ---------------------------------
  *
- * The delay_adjust setting (config.ini's delay_adjust=1: off unless set, and
- * not in the launcher, kept for later; only with the automatic delay).
- * Slippi fixes the delay for a game: its game code (TriggerSendInput, at
- * HSD_PadRenewRawStatus) keeps the last `delay` pads in a ring in its data
+ * The delay_adjust setting (config.ini; on unless delay_adjust=0, and only
+ * with the automatic delay): so_delay_adj.c says when, by the ping, and this
+ * makes the change. Slippi fixes the delay for a game: its game code
+ * (TriggerSendInput, at HSD_PadRenewRawStatus) keeps the last `delay` pads in a ring in its data
  * (the ODB), each frame playing the ring's oldest and putting the pad just
  * read in its place, and tells the device the delay with each pad, which the
  * device sends the opponent as frame + delay's. To change it by a frame, the
@@ -392,10 +393,13 @@ static int stage_allowed(u16 stage)
  * So each change repeats or drops one frame of the player's input, and
  * moves this side's pads a frame against the opponent's: Slippi's time sync
  * then has one side wait a frame (this one after a longer delay, the
- * opponent after a shorter). Hence few changes: the ping is the median of
- * the last 3 s of a game's readings, a change needs it 5 ms past the
- * delay's limit (so_config_auto_delay: 50 and 100 ms) for 3 s, and none
- * comes within 10 s of the game's start or of the last.
+ * opponent after a shorter). Hence few changes (so_delay_adj.h).
+ *
+ * What a longer delay buys: the time sync lines up the two sides' pads by
+ * their frame numbers (game frame + delay, so_time_sync_sample), so a frame
+ * more delay has this side play a frame later against the opponent's
+ * inputs, and their packets may come a frame later before the game waits
+ * for them (the rollback window, 7 frames, plus this side's delay).
  *
  * The offsets are the codeset's (netplay.gct, as Slippi's
  * Online.s: ODB_FRAME 3, ODB_DELAY_FRAMES 33, ODB_DELAY_BUFFER_INDEX 34,
@@ -413,23 +417,14 @@ static int stage_allowed(u16 stage)
 #define GAME_PAD_SIZE 12
 #define GAME_DELAY_MAX 15
 #define TXB_PAD 14
-#define ADJ_PINGS 180	/* 3 s of played frames */
-#define ADJ_EVERY 30	/* frames between looks at the ping */
-#define ADJ_RUNS 6	/* looks in a row that want the same change: 3 s */
-#define ADJ_QUIET 600	/* frames from the game's start, and between changes */
-#define ADJ_MARGIN_MS 5
 
 static struct {
-	u8 ping_ms[ADJ_PINGS];
-	u32 pings;
-	s8 want;	/* the change the last looks wanted: -1, 0, +1 */
-	u8 runs;
-	s32 last_change;	/* frame */
+	SoDelayAdj when;	/* (so_delay_adj.c) */
 	s32 last_play;	/* the last frame answered "play" */
 	SoLocalPad last_pad;	/* and the newest pad given to the network */
 	int have_last;
 	u32 changes;
-	u32 median_ms;
+	u8 delay;	/* the delay after the last change */
 	int off;	/* the game's data was not as expected: no more this session */
 } s_adj;
 
@@ -438,51 +433,14 @@ static int game_ptr(u32 a, u32 len)
 	return a >= 0x80000000u && a + len <= 0x81800000u;
 }
 
-/* The median of the game's last pings (ms, each at most 255) */
-static u32 adj_median(void)
-{
-	u16 counts[256];
-	u32 n = s_adj.pings < ADJ_PINGS ? s_adj.pings : ADJ_PINGS, i, seen = 0;
-	memset(counts, 0, sizeof(counts));
-	for (i = 0; i < n; i++)
-		counts[s_adj.ping_ms[i]]++;
-	for (i = 0; i < 256; i++) {
-		seen += counts[i];
-		if (seen * 2 > n)
-			break;
-	}
-	return i;
-}
-
 /* A played frame's ping noted; +1 or -1 when the delay should change now */
 static int adj_wanted(s32 frame, u8 delay)
 {
 	const SoConfig *cfg = so_client_config();
-	u32 ping = so_np_max_ping_us() / 1000;
-	int base, tier, want = 0;
-	if (ping != 0) {
-		s_adj.ping_ms[s_adj.pings % ADJ_PINGS] = (u8)(ping > 255 ? 255 : ping);
-		s_adj.pings++;
-	}
+	so_delay_adj_note(&s_adj.when, so_np_max_ping_us());
 	if (cfg == NULL || !cfg->delay_adjust || cfg->delay_override || s_adj.off || !so_rollback_active())
 		return 0;
-	if (frame % ADJ_EVERY != 0 || s_adj.pings < ADJ_PINGS)
-		return 0;
-	s_adj.median_ms = adj_median();
-	base = so_config_auto_delay(cfg->wifi, 0);	/* the least: the delay up to 50 ms */
-	tier = (int)delay - base;
-	if (tier < 2 && s_adj.median_ms > (u32)(tier <= 0 ? 50 : 100) + ADJ_MARGIN_MS)
-		want = 1;
-	else if (tier > 0 && s_adj.median_ms + ADJ_MARGIN_MS < (u32)(tier == 1 ? 50 : 100))
-		want = -1;
-	if (want == 0 || want != s_adj.want) {
-		s_adj.want = (s8)want;
-		s_adj.runs = want != 0;
-		return 0;
-	}
-	if (++s_adj.runs < ADJ_RUNS || frame < ADJ_QUIET || frame - s_adj.last_change < ADJ_QUIET)
-		return 0;
-	return want;
+	return so_delay_adj_look(&s_adj.when, frame, delay, so_config_auto_delay(cfg->wifi, 0));
 }
 
 static void adj_fail(const char *what, s32 frame)
@@ -542,12 +500,11 @@ static int adj_apply(s32 frame, u8 delay, int step)
 	}
 	o[ODB_DELAY_INDEX] = 0;
 	o[ODB_DELAY] = (u8)n;
-	s_adj.last_change = frame;
-	s_adj.want = 0;
-	s_adj.runs = 0;
+	so_delay_adj_changed(&s_adj.when, frame);
 	s_adj.changes++;
-	so_log("game: delay %d -> %d at frame %d (ping %u ms over the last 3 s): one input %s", d, n, (int)frame,
-		(unsigned)s_adj.median_ms, step > 0 ? "repeated" : "dropped");
+	s_adj.delay = (u8)n;
+	so_log("game: delay %d -> %d at frame %d (ping %u ms, the 90th percentile of the last 5 s): one input %s", d,
+		n, (int)frame, (unsigned)s_adj.when.level_ms, step > 0 ? "repeated" : "dropped");
 	so_gamelog_mark('A', n);
 	return 1;
 }
@@ -741,6 +698,9 @@ static void log_game(void)
 		(unsigned)x.game.slow_answers, (unsigned)x.game.max_lock_us);
 	so_log("game traffic: pads waited up to %u us for the network thread; %u replay transfers",
 		(unsigned)so_client_take_pad_latency_us(), (unsigned)x.game.replay_writes);
+	if (s_adj.changes)
+		so_log("game: the delay changed %u times during the game, from %u to %u at the end", (unsigned)s_adj.changes,
+			(unsigned)s_game_delay, (unsigned)s_adj.delay);
 	if (s_reentries)
 		so_log("game: Slippi's input code entered again %u times (inner calls skipped)", (unsigned)s_reentries);
 	if (s_lag_skips)
@@ -860,6 +820,7 @@ static void on_online_inputs(const u8 *p)
 			int off = s_adj.off;
 			memset(&s_adj, 0, sizeof(s_adj));
 			s_adj.off = off;
+			so_delay_adj_reset(&s_adj.when, delay);
 		}
 		so_client_lock();
 		so_np_stats(&s_game_np);
@@ -970,6 +931,8 @@ static void on_online_inputs(const u8 *p)
 		r[0] = RESP_SKIP;
 		x.stats.b0_skips++;
 		x.game.skips++;
+		if (why == SO_GAMELOG_WAIT_INPUTS)
+			so_delay_adj_waited(&s_adj.when, frame);
 		if (x.game.run++ == 0) {
 			x.game.held++;
 			x.game.wait_since_us = now;

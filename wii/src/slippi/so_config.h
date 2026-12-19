@@ -31,6 +31,10 @@
 #define SO_MM_PORT_DEFAULT 443
 #define SO_MM_PATH_DEFAULT "/v1/queue"
 
+/* Wi-Fi assist's TOS byte: CS6 (DSCP 48), precedence 6, which access points
+ * put in the voice queue (EF, 0xB8, made things worse in testing) */
+#define SO_WIFI_ASSIST_TOS 0xC0
+
 typedef struct {
 	char uid[64];
 	char play_key[96];
@@ -100,6 +104,11 @@ typedef struct {
 	 * them unless set (the launcher's settings) */
 	u16 wifi_rateset;
 	u8 wifi_retry;
+	/* Wi-Fi assist (wifi_assist=auto or off, the launcher's setting; auto
+	 * unless set): with auto, on Wi-Fi, the game's datagrams carry IP TOS
+	 * SO_WIFI_ASSIST_TOS, the voice priority of Wi-Fi Multimedia for the
+	 * access points and routers that queue by it (docs/netplay.md) */
+	u8 wifi_assist;
 	/* Self-test (tests/README): Direct search and a synthetic match,
 	 * started without the game. */
 	u8 selftest;

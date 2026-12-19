@@ -593,17 +593,24 @@ static const char* const MODS[] = { "Off", "Stealth", "Tournament", "Friendlies"
 static const char* const STAGES[] = { "Off", "Pok\xC3\xA9mon Stadium", "All" };
 static const char* const GAMEPLAY[] = { "Off", "Ledge grab limit", "Wobbling limit", "Both" };
 static const char* const SCREEN[] = { "4:3", "Widescreen 16:9", "16:9, 4:3 inside", "Auto" };
+/* config.ini's wifi_assist: auto (on Wi-Fi) unless it says off (slippi/so_config.h) */
+static const char* const ASSIST_KEYS[] = { "auto", "off" };
+static const char* const ASSIST[] = { "Auto", "Off" };
 
 static void settings(LauncherSettings* s)
 {
     int rumble = slippi_get_rumble(), delay = slippi_get_choice("input_delay", DELAY_KEYS, 11) != 0;
     const int saved_delay = delay;
+    int assist = slippi_get_choice("wifi_assist", ASSIST_KEYS, 2);
+    const int saved_assist = assist;
     int focus = 0, top = 0, focus_row = 0;
     Row rows[] = {
         { "Slippi Online", "Rumble", ON_OFF, 2, &rumble,
           "Controller rumble in online games." },
         { NULL, "Delay frames", DELAY, 2, &delay,
           "Auto picks it from the ping. Manual: set on the character screen." },
+        { NULL, "Wi-Fi assist", ASSIST, 2, &assist,
+          "Auto: on Wi-Fi, asks the router to send the game's packets first." },
         /* (no row for config.ini's delay_adjust=0, which keeps the automatic delay where the
          * game started: slippi/so_exi.c follows the ping during a game unless it says so) */
         { "Melee (offline)", "Controller fix", FIX, 3, &s->controller_fix,
@@ -711,6 +718,9 @@ static void settings(LauncherSettings* s)
         present();
     }
     slippi_set_rumble(rumble);
+    if (assist != saved_assist) {
+        slippi_set_choice("wifi_assist", ASSIST_KEYS, assist);
+    }
     if (delay != saved_delay) {
         slippi_set_choice("input_delay", DELAY_KEYS, delay);
     }

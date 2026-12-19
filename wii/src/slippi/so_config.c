@@ -32,6 +32,7 @@ void so_config_defaults(SoConfig *config)
 	config->poll_ms = 2;
 	config->wifi_rateset = SO_AUTO_U16;
 	config->wifi_retry = SO_AUTO;
+	config->wifi_assist = 1;
 	config->delay_adjust = 1;
 	config->use_suggestions = 1;
 	config->send_suggestions = SO_AUTO;
@@ -143,6 +144,14 @@ static int apply(SoConfig *c, const char *key, const char *value)
 		if (parse_choice(value, names, 3, &i) < 0)
 			return -1;
 		c->wifi_rateset = rates[i];
+		return 0;
+	}
+	if (!strcmp(key, "wifi_assist")) {
+		static const char *const names[] = {"off", "auto", "0", "1", "on"};
+		u8 i;
+		if (parse_choice(value, names, 5, &i) < 0)
+			return -1;
+		c->wifi_assist = i != 0 && i != 2;
 		return 0;
 	}
 	if (!strcmp(key, "wifi_retries") && !strcmp(value, "wii")) {

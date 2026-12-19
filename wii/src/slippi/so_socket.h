@@ -98,6 +98,9 @@ int so_socket_wait(u32 timeout_us);
 int so_resolve(const char *host, u32 *addr);
 /* This console's IPv4 address, or 0 when it has none yet. */
 u32 so_local_ip(void);
+/* The IP TOS byte for the game's socket (Wi-Fi assist, so_config.h), set as
+ * the I/O thread opens it: before so_socket_open. 0: none (IOS's default). */
+void so_socket_set_tos(u8 tos);
 /* The network brought up outside so_socket_init's thread (net_init: the
  * launcher's update check, launcher/update.c): so_resolve works from then
  * on, as it does once that thread has brought it up. */

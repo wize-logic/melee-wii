@@ -457,6 +457,8 @@ static void apply_link(void)
 	so_config_apply_link(&c.config, c.link);
 	so_socket_set_io_mode(c.config.net_io == SO_NET_IO_POLL ? SO_IO_POLL : SO_IO_THREADS, c.config.poll_ms);
 	so_socket_set_wifi(c.link != SO_LINK_WIRED,c.config.wifi_rateset, c.config.wifi_retry);
+	so_socket_set_tos(c.config.wifi && c.config.wifi_assist ? SO_WIFI_ASSIST_TOS : 0);
+	so_log("client: Wi-Fi assist %s", !c.config.wifi ? "not used (wired)" : c.config.wifi_assist ? "auto: on" : "off");
 	so_log("client: connection %s (settings: %s); %s profile: socket %s, pad pacing %s, ack delay %u us",
 		so_link_name((SoLink)c.link),
 		c.config.connection == SO_CONNECTION_AUTO ? "auto" : so_link_name((SoLink)c.config.connection),

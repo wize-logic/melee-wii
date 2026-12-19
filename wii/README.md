@@ -107,6 +107,7 @@ Kept in `/apps/melee/settings.ini`, on the drive Melee was started from.
 |---|---|---|
 | Rumble | On, Off | Online |
 | Delay frames | Auto, Manual | Online: see [the input delay](#the-input-delay) |
+| Wi-Fi assist | Auto, Off | Online, on Wi-Fi: marks the game's packets for routers that send voice traffic first. Off to leave them unmarked: [docs/netplay.md](docs/netplay.md#wi-fi) |
 | Controller fix | Off, UCF 0.84, UCF 0.84 (stealth) | Offline |
 | Lag reduction | Off, PD, PD + half VB | Offline: Slippi's lag reduction codes, as in Slippi Nintendont. PD reads the controllers once a frame at the same point; PD + half VB also starts each frame half a frame later, so it is shown sooner after its inputs. Slippi Online has its own (Polling Drift Fix + VB) |
 | PAL balance | Off, On | Offline |

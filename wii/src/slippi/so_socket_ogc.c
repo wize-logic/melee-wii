@@ -64,6 +64,7 @@ static SoSocketStats s_stats;
 static int s_idle_wanted;
 static u32 s_poll_ms = 2;
 static volatile s32 s_last_send_error;
+static volatile u8 s_tos;               /* so_socket_set_tos */
 
 /* Diagnostics: the last IOS sendto's error (0: none yet) */
 int so_socket_last_send_error(void)
@@ -129,6 +130,26 @@ static void tune_wifi(void)
                         s_wifi_retry == 0xFF ? -1 : s_wifi_retry);
     so_free(config);
     so_log("socket: %s", melee_wii_wifi_report());
+}
+
+void so_socket_set_tos(u8 tos)
+{
+    s_tos = tos;
+}
+
+/* IoThread, as it opens the game's socket: IP_TOS (IPPROTO_IP, option 7, an
+ * int; IOS58's IP option setter keeps the low byte, and its UDP output writes
+ * it into each datagram's IP header: docs/netplay.md). Nothing is asked of IOS
+ * when it is 0. */
+static void apply_tos(s32 s)
+{
+    static s32 value __attribute__((aligned(32)));
+    if (s_tos == 0) {
+        return;
+    }
+    value = s_tos;
+    so_log("socket: IP TOS 0x%02x on the game's socket: %d", (unsigned) s_tos,
+           (int) net_setsockopt(s, IPPROTO_IP, 7, &value, sizeof(value)));
 }
 
 static u32 NetUpThread(void* unused)
@@ -304,6 +325,9 @@ static u32 IoThread(void* unused)
                 s_sock = -1;
             }
             s_sock = open_udp((u16) s_want_port);
+            if (s_sock >= 0) {
+                apply_tos(s_sock);
+            }
             s_port = (u16) s_want_port;
             if (s_sock < 0) {
                 so_log("socket: no socket on port %u (%d)", (unsigned) s_port, (int) s_sock);

@@ -269,6 +269,17 @@ Nintendo's Wii LAN Adapter, or a third-party one with that chip.
 - **Rates and retries** are left to the Wi-Fi module, as Wii Settings saves them. Two `config.ini`
   lines set them for one session, for tests: `wifi_rate=54` or `1`, and `wifi_retries=1` to `15`.
   The settings saved in NAND stay as they are.
+- **Wi-Fi assist** (the launcher's setting, **Auto** unless it is **Off**; `wifi_assist` in
+  `config.ini`): on Wi-Fi the game's socket sets IP TOS 0xC0 (CS6, precedence 6) as it opens, so
+  every datagram it sends asks for the voice queue of Wi-Fi Multimedia at access points and
+  routers that queue by it (`so_socket_ogc.c`, `apply_tos`). In IOS58 v6176's SO module, the IP
+  option setter at `0x13b403e4` keeps the byte (option 7) at socket offset 0xB, and the UDP output
+  at `0x13b46cac` writes it into each datagram's IP header. On a wired connection nothing is set.
+  Only the Wii's own packets carry it, so it can speed what the Wii sends and how the router
+  queues it, not what the opponent sends. On a player's Wi-Fi, where the opponent's packets
+  stopped for 100 to 300 ms many times a game, CS6 all but ended the stalls. EF (0xB8, precedence
+  5, the video queue under the usual 3-bit mapping) made the connection worse. The log's
+  `client: Wi-Fi assist` line says whether it was used.
 - **The signal** is in the Diagnostics record every 250 ms (the last frame the Wi-Fi module
   received, as IOS keeps it at `0x800031A0`).
 - One thread makes every socket call in turn on Wi-Fi (`so_socket.h` says why); on the LAN
@@ -341,6 +352,7 @@ every key.
 | `chat`, `rumble` | `0`, `1` | `1` (`rumble.txt`, which the launcher's Rumble setting writes, wins) |
 | `wifi_rate` | `wii`, `54`, `1` | `wii` |
 | `wifi_retries` | `wii`, `1`–`15` | `wii` |
+| `wifi_assist` | `auto`, `off` (Wi-Fi assist: the voice priority mark on Wi-Fi) | `auto` |
 | `net_io` | `auto`, `threads`, `poll` | `poll` on Wi-Fi, `threads` wired |
 | `local_port` | a UDP port, `0` for a random one | `0` |
 | `log_host` | `ip[:port]`: the log as UDP datagrams to a PC | none (port 51450) |
